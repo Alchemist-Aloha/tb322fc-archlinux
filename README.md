@@ -45,8 +45,6 @@ Kernel updates only rewrite `ARMADA_BOOT` (`armada-boot-install`), so no reflash
 | `kshimc/tablet/` | Tablet side: `armada-boot-prep` (one-time partition setup), `armada-boot-install` (install a kernel), `y700-slot-mark` + timer (boot counting), `boot-disk-manifest.py` |
 | `kernel/initramfs-init` | The `/init` of the kernel's built-in initramfs (mounts `rootfs`, write-protects every other partition) |
 | `kernel/arm64-builtin-dtb.patch` | `BUILTIN_DTB` support for arm64 |
-| `tools/charge-threshold/` | Charge limit daemon (`y700-charged`) override |
-| `tools/vaapi/` | VA-API (Iris) test scripts |
 
 Not included: firmware, vendor images, keys, boot images, Android partition backups. Pull firmware from your own device.
 

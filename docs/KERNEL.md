@@ -7,7 +7,7 @@ State as of 2026-12-03 (history: [RESEARCH-LOG.md](RESEARCH-LOG.md) §5, §13–
 
 | | |
 | --- | --- |
-| Tree | `~/y700/kernel/elden-7.4/linux` (git worktree; main store `kernel/elden-7.2.8/linux/.git`) |
+| Tree | `~/y700/kernel/elden-7.4/linux` (git worktree of the bare store `kernel/linux.git`) |
 | Branch | **`y700-gen4-12g-linux-latest`** (formerly `y700-gen4-12g-7.4-rc5`), base v7.4-rc5 |
 | GitHub | `origin` = `Alchemist-Aloha/tb322fc-linux-kernel` (this branch is the default branch). Other remotes: `upstream` (h0cheung), `torvalds`, `next` (linux-next), `stable` |
 | Lineage | h0cheung `v7.2.8-elden` → `y700-gen4-12g-7.3.5` → rebased onto v7.4-rc5; linux-next picks (tag `pre-next-picks`), 3 picks on 2026-12-02 (tag `pre-1202-picks`), VRR series |
@@ -29,7 +29,7 @@ mkdir -p out-<tag> && cp build/arch/arm64/boot/Image build/arch/arm64/boot/dts/q
 ```
 
 - The Image embeds the DTB (`BUILTIN_DTB`), the command line (`CMDLINE_FORCE`) and the initramfs `kernel/inputs/initramfs-cdsp-audio.cpio` (BusyBox `/init`: mounts `PARTLABEL=rootfs`, write-protects every other partition, keeps early firmware in `/run/firmware`). Firmware built in from `kernel/inputs/fw` (`EXTRA_FIRMWARE_DIR`).
-- Config options that must stay on are listed in `kernel/elden-7.3.5/build.sh` (BUILTIN_DTB, CMDLINE_FORCE, INITRAMFS_COMPRESSION_ZSTD, USB_CONFIGFS_NCM/ACM, PSTORE_RAM, QCOM_FASTRPC, SPMI ADC5 Gen3 …).
+- Config options that must stay on (checked by the old 7.3.5 `build.sh`): `BUILTIN_DTB CMDLINE_FORCE INITRAMFS_COMPRESSION_ZSTD DEBUG_INFO_BTF SCHED_CLASS_EXT RTC_HCTOSYS RTC_SYSTOHC USB_CONFIGFS_NCM USB_CONFIGFS_ACM USB_CONFIGFS_MASS_STORAGE USB_CONFIGFS_F_HID USB_CONFIGFS_F_UVC USB_CONFIGFS_F_MIDI USB_CONFIGFS_F_UAC2 PSTORE_RAM QCOM_FASTRPC DMABUF_HEAPS_SYSTEM QCOM_SPMI_ADC5_GEN3 QCOM_SPMI_ADC_TM5_GEN3 ZSWAP SCSI_UFS_HWMON BPF_LSM PM_DEBUG DRM_DISPLAY_DP_AUX_CHARDEV SND_SOC_HDMI_CODEC ZRAM_DEF_COMP_ZSTD DEVFREQ_GOV_PERFORMANCE BPF_JIT_ALWAYS_ON` =y; `NET_SCH_CAKE IFB NFT_LIMIT NFT_LOG SND_SEQUENCER USB_NET_RNDIS_HOST` =m. (7.3.5 also had `LTO_CLANG_THIN`; the 7.4 build has LTO off.)
 - Out-of-tree module: `als-bridge` (`kernel/elden-7.4/packages/als-bridge`), built with `M=`.
 - Which drivers are modules matters for deployment: e.g. camera sensors, camss, ADC are built in; `pm8916_wdt`, `snd-soc-wcd-common`, `wcd939x` are modules.
 

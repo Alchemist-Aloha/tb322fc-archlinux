@@ -13,11 +13,11 @@ State as of 2026-12-03. Section numbers (§) refer to [RESEARCH-LOG.md](RESEARCH
 | GPU | works | Adreno 830, Mesa 26.3.1 (`mesa-y700-gen4`: freedreno, turnip, zink), devfreq 160 MHz–1.1 GHz |
 | Video decode/encode | works | Iris VA-API (`qcom-va-driver`, `libva-v4l2`), H.264/HEVC/VP9/AV1. §15, §17 |
 | Audio | works | q6apm/AudioReach, WCD939x (headphones/mic), speakers, DP audio. Speaker default (line-out pin revert `fd2df58884ea`). §23, §28 |
-| ADSP / CDSP | work | Firmware from the initramfs; CDSP compute bank 1 only. NPU via FastRPC + QNN (`fastrpc-y700`, `~/y700/npu`). §22 |
+| ADSP / CDSP | work | Firmware from the initramfs; CDSP compute bank 1 only. NPU via FastRPC + QNN (`fastrpc-y700`). §22 |
 | Sensors | work | SSC through hexagonrpcd (`hexagonrpcd-sensors.service`, data from `/persist` in `/var/lib/hexagonrpc`), `tb322fc-sensors` (gyro bridge, hall lid), `iio-sensor-proxy-y700`, `als-bridge`. §19 |
 | Cameras | stills/streams | gc08a8 and s5kjns (rear, autofocus needs a lens map in `/etc/libcamera/ipa/softisp/s5kjns.yaml`) with flips and frame intervals, camss, `libcamera-y700` SoftISP. Logs in `kernel/elden-7.4/out-thermal-camera/` |
 | Thermal | works | tsens + PMK8550/PMIH0108 ADC thermal zones in the DTS, `y700-thermal` battery limits. §19, §20 |
-| Charging | works | `y700-charged` (package `y700-charge`), 80/70 limit override `~/charge-threshold`. §18 |
+| Charging | works | `y700-charged` (package `y700-charge`); the package's daemon enforces the configured limit. §18 |
 | USB | works | Host + gadget; USB GDSCs kept in retention across s2idle (`c1dde7e7ca2d`). SSH over USB-C: `ssh y700-usb` (tablet 10.55.0.1, PC 10.55.0.2, `y700-usb-net`). §18 |
 | DisplayPort / dock | built | DP MST, dock audio. §23 |
 | Wi-Fi / BT | work | ath12k WCN7861 (firmware path `ath12k/WCN7860`), QCA BT (`brhbtnv20.bin`) |
