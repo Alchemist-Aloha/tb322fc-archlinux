@@ -45,7 +45,7 @@ prepare() {
 }
 
 build() {
-  arch-meson mesa-$pkgver build \
+  arch-meson mesa-$pkgver build --auto-features auto \
     --optimization 2 -D b_ndebug=true -D b_pie=true \
     -D platforms=x11,wayland -D glvnd=enabled -D glx=dri -D egl=enabled -D gbm=enabled -D gles1=disabled -D gles2=enabled \
     -D gallium-drivers=freedreno,zink,llvmpipe,softpipe -D vulkan-drivers=freedreno,swrast -D freedreno-kmds=msm,virtio \
