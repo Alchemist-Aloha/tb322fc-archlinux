@@ -1,0 +1,16 @@
+# Maintainer: AlchemistAloha
+pkgname=y700-upower-charge-limit
+pkgver=1
+pkgrel=1
+pkgdesc="UPower charge limit preset (70-80 %) for the Lenovo Legion Y700 Gen 4"
+arch=(any)
+license=(GPL-2.0-or-later)
+depends=(upower)
+replaces=(y700-charge)
+conflicts=(y700-charge)
+source=(61-y700-charge-limit.hwdb)
+sha256sums=('a31a3bd06a8cd400a6e04bc7f3262b9c9a5c4940a44de1fc018a2d28259b6abb')
+
+package() {
+  install -Dm644 61-y700-charge-limit.hwdb "$pkgdir/usr/lib/udev/hwdb.d/61-y700-charge-limit.hwdb"
+}

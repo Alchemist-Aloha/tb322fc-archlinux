@@ -1,0 +1,52 @@
+--- a/src/iio-sensor-proxy.c
++++ b/src/iio-sensor-proxy.c
+@@ -750,6 +750,39 @@
+ 	data->connection = g_object_ref (connection);
+ }
+ 
++#ifdef HAS_LIBSSC
++#define SSC_RETRIES 60
++
++/* The DSP offers its sensors only once it has read its registry, and discovery
++ * skips those that are not there yet: look for them again. */
++static gboolean
++retry_ssc_sensors (gpointer user_data)
++{
++	SensorData *data = user_data;
++	static gboolean running = FALSE;
++	static guint tries = 0;
++	GList *devices, *l;
++
++	/* libssc's sync calls run the main loop */
++	if (running)
++		return G_SOURCE_CONTINUE;
++
++	running = TRUE;
++	devices = g_udev_client_query_by_subsystem (data->client, "misc");
++	for (l = devices; l != NULL; l = l->next)
++		sensor_changes (data->client, "add", l->data, data);
++	g_list_free_full (devices, g_object_unref);
++	running = FALSE;
++
++	if (driver_type_exists (data, DRIVER_TYPE_LIGHT) &&
++	    driver_type_exists (data, DRIVER_TYPE_PROXIMITY) &&
++	    driver_type_exists (data, DRIVER_TYPE_COMPASS))
++		return G_SOURCE_REMOVE;
++
++	return ++tries < SSC_RETRIES ? G_SOURCE_CONTINUE : G_SOURCE_REMOVE;
++}
++#endif
++
+ static void
+ name_acquired_handler (GDBusConnection *connection,
+ 		       const gchar     *name,
+@@ -795,6 +828,9 @@
+ 
+ 	send_dbus_event (data, PROP_ALL);
+ 	send_dbus_event (data, PROP_ALL_COMPASS);
++#ifdef HAS_LIBSSC
++	g_timeout_add_seconds (1, retry_ssc_sensors, data);
++#endif
+ 	return;
+ 
+ bail:

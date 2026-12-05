@@ -1,0 +1,52 @@
+# hexagonrpcd for the Lenovo Legion Y700 Gen 4 (TB322FC): ADSP sensor registry (SSC) for iio-sensor-proxy.
+# Upstream linux-msm/hexagonrpc plus h0cheung's patch and sensor units (GPL-3.0, fetched by pinned commit).
+# The device data in /var/lib/hexagonrpc is not packaged: see firmware/fetch-firmware.sh and collect-sensor-state.sh.
+pkgname=hexagonrpc-y700
+_commit=598b591ae9da6a6cfe2ca5ea78998019ca6395ea
+_h0=5e7bc50457328b688964e76c0aa2327bd1dfcf7c
+_h0url=https://raw.githubusercontent.com/h0cheung/tb322fc-linux/$_h0
+pkgver=0.5.0.r598b591
+pkgrel=1
+pkgdesc="Qualcomm Hexagon FastRPC daemon with the TB322FC sensor registry service"
+arch=(aarch64)
+url=https://github.com/linux-msm/hexagonrpc
+license=(GPL-3.0-or-later)
+depends=(glibc systemd)
+makedepends=(meson ninja)
+optdepends=('iio-sensor-proxy-y700: orientation, light and proximity for the desktop')
+provides=(hexagonrpc)
+conflicts=(hexagonrpc)
+source=("hexagonrpc-$_commit.tar.gz::https://github.com/linux-msm/hexagonrpc/archive/$_commit.tar.gz"
+        "hexagonrpc.patch::$_h0url/patches/hexagonrpc.patch"
+        "hexagonrpcd-sensors.service::$_h0url/rootfs/sensors/hexagonrpcd-sensors.service"
+        "ssc.conf::$_h0url/rootfs/sensors/iio-sensor-proxy.conf"
+        "61-sensor-matrix.rules::$_h0url/rootfs/sensors/61-sensor-matrix.rules"
+        "81-iio-sensor-proxy-proximity.rules::$_h0url/rootfs/sensors/81-iio-sensor-proxy-proximity.rules"
+        require-device-data.conf
+        hexagonrpc-y700.tmpfiles)
+sha256sums=('05181d130f1e3a3f4c368be606a627562f7abd972c5efff92a21d66d35a2fe51'
+            '89a479763fab398abf10df89a9a6fdfaeff1ce3b4114536aa5af4764837135c2'
+            '0231df9cd0d964fdf2b2d618bcf6b75e5a4bc10f3cc9df50888e4c18ee116a27'
+            '3a7201008a72faab26611c8eb23c2717d44fd4bad384f111b71c4cb08fec401b'
+            '7d3c12f99495ceccc018177cf5fbfb5bd510c2d3be0ba22317822b0b7deb1045'
+            '70aa65ea715b0cd5145fc4c190db14e85b0b8a0de37ddbec22c2d76d3bce7363'
+            '73ab7c85691d5226350ff336ff2474269b7c347d312e86dbc29ce33ff1c48459' 'baa28e30b68b9e30aaa0e03566b1649a178fc4ef092ef9fdcd1ba2f8130f22b8')
+
+prepare() {
+  cd hexagonrpc-$_commit
+  patch -Np1 -i ../hexagonrpc.patch
+}
+
+build() {
+  arch-meson hexagonrpc-$_commit build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 hexagonrpcd-sensors.service -t "$pkgdir/usr/lib/systemd/system/"
+  install -Dm644 ssc.conf -t "$pkgdir/usr/lib/systemd/system/iio-sensor-proxy.service.d/"
+  install -Dm644 require-device-data.conf -t "$pkgdir/usr/lib/systemd/system/iio-sensor-proxy.service.d/"
+  install -Dm644 61-sensor-matrix.rules 81-iio-sensor-proxy-proximity.rules -t "$pkgdir/usr/lib/udev/rules.d/"
+  install -Dm644 hexagonrpc-y700.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/hexagonrpc-y700.conf"
+}

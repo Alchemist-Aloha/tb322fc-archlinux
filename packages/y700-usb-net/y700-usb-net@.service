@@ -1,0 +1,8 @@
+[Unit]
+Description=USB network gadget on %I
+Requires=sys-kernel-config.mount
+After=sys-kernel-config.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/y700-usb-net %I

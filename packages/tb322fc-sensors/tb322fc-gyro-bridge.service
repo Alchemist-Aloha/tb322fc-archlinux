@@ -1,0 +1,44 @@
+[Unit]
+Description=Lenovo Legion Y700 Gyroscope and Motion Sensor Bridge (DSU and uinput)
+Requires=hexagonrpcd-sensors.service
+After=hexagonrpcd-sensors.service
+ConditionDirectoryNotEmpty=/var/lib/hexagonrpc/sensors/config
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/tb322fc-gyro-bridge
+Restart=always
+RestartSec=3s
+
+# /dev/uinput and the event nodes belong to group input; QRTR sockets need no privileges
+DynamicUser=yes
+SupplementaryGroups=input
+CapabilityBoundingSet=
+DevicePolicy=closed
+DeviceAllow=/dev/uinput rw
+DeviceAllow=char-input r
+ProtectKernelTunables=yes
+MemoryDenyWriteExecute=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_INET AF_QIPCRTR AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+# SSH over USB-C. Needs a kernel with USB_CONFIGFS_NCM (the boot image, not linux-y700, provides it).
+pkgname=y700-usb-net
+pkgver=1
+pkgrel=1
+pkgdesc='Y700 Gen4 USB-C network gadget (tablet 10.55.0.1)'
+arch=(any)
+url=https://github.com/Alchemist-Aloha/tb322fc-linux-kernel
+license=(GPL-2.0-only)
+depends=(bash iproute2 systemd)
+source=(y700-usb-net 90-y700-usb-net.rules y700-usb-net@.service)
+sha256sums=(523aa9291fb58265d53a73f864abc63c8c8034d34b81b6e23df674409919d690
+            038d77e0d8d0f96bc6e2dcc23169a375490ba04835999840bd8f92e668097942
+            dfb8f247a025c3de47b81dfae347be1a66ee8dd0322d286b52685be96d612d50)
+
+package() {
+  install -Dm755 y700-usb-net "$pkgdir/usr/libexec/y700-usb-net"
+  install -Dm644 y700-usb-net@.service -t "$pkgdir/usr/lib/systemd/system"
+  install -Dm644 90-y700-usb-net.rules -t "$pkgdir/usr/lib/udev/rules.d"
+}

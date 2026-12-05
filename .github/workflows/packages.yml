@@ -1,0 +1,41 @@
+name: packages
+on:
+  push:
+    branches: [main]
+    paths: ['packages/**', 'kernel/config', 'ci/**', '.github/workflows/packages.yml']
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild every package
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: packages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arch Linux ARM container
+        run: ci/alarm-image.sh "$RUNNER_TEMP/alarm.tar.gz"
+      - name: Published repository
+        run: |
+          mkdir -p repo
+          gh release view repository >/dev/null 2>&1 || gh release create repository --title "pacman repository" \
+            --notes "Unsigned pacman repository built by CI. Add to /etc/pacman.conf: see README."
+          gh release view repository --json assets --jq '.assets[].name' > repo/assets.txt
+          gh release download repository --dir repo --pattern 'tb322fc-archlinux.db' --pattern 'tb322fc-archlinux.files' || true
+      - name: Build packages
+        run: docker run --rm --platform linux/arm64 -v "$PWD:/w" -e REBUILD=${{ inputs.rebuild || false }} alarm bash /w/ci/build-packages.sh
+      - name: Publish
+        if: ${{ !cancelled() }}   # also after a failed package: publish the ones that built
+        run: |
+          cd repo/new
+          [[ -f tb322fc-archlinux.db ]] || exit 0   # packages only together with their database entry
+          gh release upload repository ./* --clobber

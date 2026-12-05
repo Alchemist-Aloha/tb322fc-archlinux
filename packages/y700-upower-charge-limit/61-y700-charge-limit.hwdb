@@ -1,0 +1,5 @@
+# UPower's 60-upower-battery.rules matches its CHARGE_LIMIT entries on the DMI
+# modalias, which this device-tree tablet does not have. The limit itself is
+# enforced by the kernel (qcom_battmgr, qcom,charge-control-in-software).
+battery:qcom-battmgr-bat:*:
+ CHARGE_LIMIT=70,80

@@ -30,6 +30,7 @@ Kernel updates only rewrite `ARMADA_BOOT` (`armada-boot-install`), so no reflash
 
 | Path | What |
 | --- | --- |
+| `docs/IMAGE.md` | How the Arch Linux image is built from public sources: firmware from the Lenovo ROM, kernel split (CI modules, local Image), CI pacman repo, rootfs contents |
 | `docs/BOOT.md` | Boot chain, kShimC images, ARMADA_BOOT layout, boot counting, recovery |
 | `docs/KERNEL.md` | Kernel build, RAM-boot test, install, test checklist |
 | `docs/COMPONENTS.md` | Hardware status (display/VRR, touch, audio, sensors, cameras, NPU …) and userspace stack |

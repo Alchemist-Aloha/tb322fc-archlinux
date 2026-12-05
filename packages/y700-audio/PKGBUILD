@@ -1,0 +1,26 @@
+# Speaker, mic, USB-C headphone and DisplayPort audio routing. Headphones and DP need linux-y700 with the
+# "headphone and DisplayPort audio" commit; on older kernels those devices stay hidden.
+pkgname=y700-audio
+pkgver=1
+pkgrel=1
+pkgdesc='Y700 Gen4 AudioReach topology and ALSA UCM profile'
+arch=(any)
+url=https://github.com/Alchemist-Aloha/tb322fc-linux-kernel
+license=(BSD-3-Clause)
+depends=(alsa-ucm-conf)
+makedepends=(alsa-utils)
+source=(Lenovo-Y700-Gen4.m4 Lenovo-Y700-Gen4.conf HiFi.conf ucm.conf)
+sha256sums=(f481cab2fa6f367881ab47a28fad8f93ba40c32343753162df93f734da75e19e
+            f6f3e688f6d643d09b3c61d408145d99eaff9a032b3499f574814caa70a3279a
+            a712848882bcae44bc9a2efd10bb562e307a6de6c7e8a5bed23a03f80d3ba18d
+            9f12623f2d7a47952ceb886aba328ad12283b8f1c378073050a7bc88eabeebcc)
+
+build() {
+  alsatplg -c Lenovo-Y700-Gen4.conf -o Lenovo-Y700-Gen4-tplg.bin
+}
+
+package() {
+  install -Dm644 Lenovo-Y700-Gen4-tplg.bin -t "$pkgdir/usr/lib/firmware/qcom/sm8750"
+  install -Dm644 HiFi.conf -t "$pkgdir/usr/share/alsa/ucm2/Qualcomm/sm8750/Lenovo-Y700-Gen4"
+  install -Dm644 ucm.conf "$pkgdir/usr/share/alsa/ucm2/conf.d/sm8750/Lenovo-Y700-Gen4.conf"
+}

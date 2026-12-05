@@ -1,0 +1,75 @@
+# Maintainer: h0cheung <hcheunh@gmail.com>
+# Y700 Gen4 (tb322fc-linux): iio-sensor-proxy built from the pinned upstream
+# tree plus the device patch, renamed so it stands in for the repo package via
+# exact-version provides + conflicts/replaces - the same scheme as
+# mesa-y700-gen4-git. The repo package is pulled in as a dependency of
+# powerdevil, so a plain source build (the old build_component step) was
+# silently reverted whenever the package was reinstalled or upgraded.
+#
+# The patch carries two upstream fixes:
+#  - a startup-claim race: allocate the delayed-claim arrays before the D-Bus
+#    interface is exposed (bus_acquired, not inside the discovery loop), gate
+#    claim acceptance on the device actually being open (DEVICE_FOR_TYPE() !=
+#    NULL rather than driver_type_exists()), and start polling for clients that
+#    claimed during discovery. Without it a Claim() that arrives while another
+#    sensor is still being opened touches a NULL array/device and is never
+#    answered, so the claimant (e.g. KWin for auto-rotate) never gets readings.
+#  - a hotplug race: connect the udev "uevent" handler before find_sensors()
+#    rather than after. Upstream connects it afterwards, so a sensor device that
+#    appears while find_sensors() is running is missed and never added - which
+#    matters here because the accelerometer has no fallback source (the gyro
+#    bridge's uinput device and this service have no ordering relative to each
+#    other), so a missed event means no accelerometer until the daemon restarts.
+#
+# We deliberately do NOT advertise `ssc-accel` on the fastrpc device (nor does
+# upstream): the gyro-bridge holds the SSC accelerometer exclusively, so
+# iio-sensor-proxy must always take the bridge's input device. Leaving
+# `ssc-accel` out makes that deterministic instead of a start-order race (the
+# driver is picked once at startup and is sticky, so whichever device appears
+# first used to win).
+pkgname=iio-sensor-proxy-y700
+pkgver=3.9
+pkgrel=3.1
+pkgdesc='IIO accelerometer sensor to input device proxy (Y700 build with startup-claim and hotplug-race fixes)'
+arch=('aarch64')
+url='https://gitlab.freedesktop.org/hadess/iio-sensor-proxy/'
+license=('GPL-3.0-only')
+depends=('glib2' 'glibc' 'libgcc' 'libgudev' 'libssc' 'polkit')
+makedepends=('git' 'meson')
+# Pinned to the upstream 3.9 tag - the same tree sources.json recorded before
+# this package replaced the build_component step. The patch is applied in
+# prepare().
+_iio_commit=0085ddf8ecb173a1c5fcf2344aa40e561125354f
+source=("iio-sensor-proxy::git+https://gitlab.freedesktop.org/hadess/iio-sensor-proxy#commit=$_iio_commit"
+        iio-sensor-proxy.patch
+        retry-ssc-sensors.patch)
+sha256sums=('SKIP'
+            'af24ee780788d556c5fb9493414627e36133b2cf6aa0112bf7cc776f5242a260'
+            '8e34d2eeb7e255401cb2943206c83fdb0f78b50f84b79d31c9f3a8d2807f9caf')
+
+# tb322fc: renamed build; stand in for the repo package at the same version.
+provides=("iio-sensor-proxy=$pkgver-$pkgrel")
+conflicts=('iio-sensor-proxy')
+replaces=('iio-sensor-proxy')
+
+prepare() {
+    cd iio-sensor-proxy
+    patch -Np1 -i "$srcdir/iio-sensor-proxy.patch"
+    # SSC sensors that were not ready at startup used to stay missing until a restart
+    patch -Np1 -i "$srcdir/retry-ssc-sensors.patch"
+}
+
+build() {
+    cd iio-sensor-proxy
+    meson setup build --prefix=/usr --libdir=lib \
+        --buildtype=release --wrap-mode=nodownload -Dwerror=false \
+        -Dc_args="-Wno-error" -Dcpp_args="-Wno-error -Wno-error=array-bounds" \
+        --libexecdir=libexec -Dssc-support=enabled \
+        -Dtests=false -Dgtk-tests=false -Dgtk_doc=false
+    meson compile -C build
+}
+
+package() {
+    cd iio-sensor-proxy
+    meson install -C build --destdir "$pkgdir" --no-rebuild
+}

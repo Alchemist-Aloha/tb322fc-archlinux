@@ -1,0 +1,2 @@
+d /var/lib/hexagonrpc 0700 root root -
+L /var/lib/hexagonrpc/socinfo - - - - /sys/devices/soc0

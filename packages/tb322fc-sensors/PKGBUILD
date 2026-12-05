@@ -1,0 +1,34 @@
+# h0cheung's tb322fc-sensors: gyro only while something reads it, DSU on localhost only, sandboxed sensor services.
+pkgname=tb322fc-sensors
+pkgver=20261001
+pkgrel=2.1
+pkgdesc='Y700 Gen4 sensor bridges (gyro DSU/uinput and folio Hall switch), on-demand and sandboxed'
+arch=(aarch64)
+url=https://github.com/h0cheung/tb322fc-linux
+license=(GPL-3.0-or-later)
+depends=(libssc glib2)
+makedepends=(pkgconf)
+source=(Makefile tb322fc-{hall-lid,gyro-bridge}.{c,service} 90-tb322fc-no-controller-imu.rules
+        harden-{hexagonrpcd,iio-sensor-proxy,als-bridge}.conf)
+sha256sums=(4aaf04847cc19372d83e25a3408676a23bad941a8f5b0b036bf743c2372477f9
+            0c6b33407590a5e0c971c7363abc0fc414dc8b3bc60cf79b247a12383e66f6c8
+            63c6a6d42103954b066c5ab9d35ba50ad305b3bc352a737b97e7b8d50b092b74
+            ce0682b23f0568fcff8555a23e52f2504e4e3b6ca8bf189b60e7357e391fdd4a
+            3b8c46d42835d964b768d5943d0e7aaa32dfc97bc6fcf50baf1cb74aa6f3b0d5
+            0157d291be95a569b696fff56328a8ff8ebcae0929b63696af25c97f3e93870e
+            0c97c02f60d8a271df6f247672a485e428e470cd10c400d4dc91e052fd464fa3
+            1140c9b8e9bdafae9a7da883e7967e456eb6b2b7148eb062b3e733cb40d283f9
+            ff90f47b6e13b4d5e6abfbdbff01e90042b950d96f4086e4e7239ab18de20b67)
+
+build() {
+  make
+}
+
+package() {
+  make DESTDIR="$pkgdir" install
+  install -Dm644 90-tb322fc-no-controller-imu.rules -t "$pkgdir/usr/lib/udev/rules.d"
+  local s=$pkgdir/usr/lib/systemd/system
+  install -Dm644 harden-hexagonrpcd.conf "$s/hexagonrpcd-sensors.service.d/10-harden.conf"
+  install -Dm644 harden-iio-sensor-proxy.conf "$s/iio-sensor-proxy.service.d/10-harden.conf"
+  install -Dm644 harden-als-bridge.conf "$s/als-bridge.service.d/10-harden.conf"
+}

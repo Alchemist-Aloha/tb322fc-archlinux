@@ -1,0 +1,41 @@
+# Tablet M3: a touch-first Quickshell shell for Hyprland (github.com/Alchemist-Aloha/tablet-m3).
+# The shell lives in /usr/share/tablet-m3; new users get ~/.config/quickshell/tablet-m3 and the native helpers
+# (~/.local/share/tablet-m3/runtime) as links, plus a default ~/.config/hypr/hyprland.lua that loads it.
+pkgname=tablet-m3
+_commit=df6e42bd6086b4cc3738c65d3e4eaf9ae670935f
+pkgver=r.df6e42b
+pkgrel=1
+pkgdesc="Touch-first Material 3 tablet shell for Hyprland and Quickshell"
+arch=(aarch64)
+url=https://github.com/Alchemist-Aloha/tablet-m3
+license=(GPL-3.0-or-later)
+depends=(hyprland quickshell bash jq networkmanager bluez-utils pipewire wireplumber upower wtype grim curl glib2
+         wayland fcitx5)
+makedepends=(git hyprland hyprland-protocols)
+optdepends=('iio-sensor-proxy-y700: automatic screen rotation'
+            'konsole: touch-friendly terminal')
+source=("tablet-m3::git+$url.git#commit=$_commit" hyprland-tablet-m3.lua)
+sha256sums=(SKIP 'b1eb9903a04ad65590a5c9ab0f8101807ef33bb04fe672c7f85df9508dc43b45')
+
+build() {
+  cd tablet-m3/hypr
+  gcc $CFLAGS $LDFLAGS -o tablet-m3-haptics haptics.c
+  local x=/usr/share/hyprland-protocols/protocols/hyprland-lock-notify-v1.xml
+  wayland-scanner client-header $x hyprland-lock-notify-v1-client-protocol.h
+  wayland-scanner private-code $x hyprland-lock-notify-v1-protocol.c
+  gcc $CFLAGS $LDFLAGS -I. -o tablet-m3-check-unlocked check-unlocked.c hyprland-lock-notify-v1-protocol.c -lwayland-client
+  g++ $CXXFLAGS $LDFLAGS -shared -fPIC -o libtabletm3focus.so fcitx-focus.cpp $(pkg-config --cflags --libs Fcitx5Core gio-2.0)
+}
+
+package() {
+  local r=usr/lib/tablet-m3/runtime/usr
+  install -d "$pkgdir/usr/share/tablet-m3"
+  git -C tablet-m3 archive HEAD | tar -x -C "$pkgdir/usr/share/tablet-m3"
+  install -Dm755 tablet-m3/hypr/tablet-m3-{haptics,check-unlocked} -t "$pkgdir/$r/bin/"
+  install -Dm755 tablet-m3/hypr/libtabletm3focus.so -t "$pkgdir/$r/lib/fcitx5/"
+  install -Dm644 tablet-m3/hypr/tabletm3focus.conf -t "$pkgdir/$r/share/fcitx5/addon/"
+  install -d "$pkgdir/etc/skel/.config/quickshell" "$pkgdir/etc/skel/.config/hypr" "$pkgdir/etc/skel/.local/share/tablet-m3"
+  ln -s /usr/share/tablet-m3 "$pkgdir/etc/skel/.config/quickshell/tablet-m3"
+  ln -s /usr/lib/tablet-m3/runtime "$pkgdir/etc/skel/.local/share/tablet-m3/runtime"
+  cat /usr/share/hypr/hyprland.lua hyprland-tablet-m3.lua > "$pkgdir/etc/skel/.config/hypr/hyprland.lua"
+}

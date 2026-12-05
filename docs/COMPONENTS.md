@@ -16,8 +16,8 @@ State as of 2026-12-03. Section numbers (§) refer to [RESEARCH-LOG.md](RESEARCH
 | ADSP / CDSP | work | Firmware from the initramfs; CDSP compute bank 1 only. NPU via FastRPC + QNN (`fastrpc-y700`). §22 |
 | Sensors | work | SSC through hexagonrpcd (`hexagonrpcd-sensors.service`, data from `/persist` in `/var/lib/hexagonrpc`), `tb322fc-sensors` (gyro bridge, hall lid), `iio-sensor-proxy-y700`, `als-bridge`. §19 |
 | Cameras | stills/streams | gc08a8 and s5kjns (rear, autofocus needs a lens map in `/etc/libcamera/ipa/softisp/s5kjns.yaml`) with flips and frame intervals, camss, `libcamera-y700` SoftISP. Logs in `kernel/elden-7.4/out-thermal-camera/` |
-| Thermal | works | tsens + PMK8550/PMIH0108 ADC thermal zones in the DTS, `y700-thermal` battery limits. §19, §20 |
-| Charging | works | `y700-charged` (package `y700-charge`); the package's daemon enforces the configured limit. §18 |
+| Thermal | works | tsens + PMK8550/PMIH0108 ADC thermal zones in the DTS; the battery pack zone caps CPU/GPU at 42/45/48 °C (replaced `y700-thermal`). §19, §20, §33 |
+| Charging | works | `qcom_battmgr` enforces the thresholds itself (`qcom,charge-control-in-software`: limit 0 from end down to start); UPower/KDE/Noctalia set them, `y700-upower-charge-limit` supplies the hwdb preset. Replaced `y700-charged`. §18, §33 |
 | USB | works | Host + gadget; USB GDSCs kept in retention across s2idle (`c1dde7e7ca2d`). SSH over USB-C: `ssh y700-usb` (tablet 10.55.0.1, PC 10.55.0.2, `y700-usb-net`). §18 |
 | DisplayPort / dock | built | DP MST, dock audio. §23 |
 | Wi-Fi / BT | work | ath12k WCN7861 (firmware path `ath12k/WCN7860`), QCA BT (`brhbtnv20.bin`) |
@@ -32,7 +32,7 @@ State as of 2026-12-03. Section numbers (§) refer to [RESEARCH-LOG.md](RESEARCH
 | Shell | Quickshell `tablet-m3` | Source `~/y700/tablet-m3` (git, `main`), deployed with `rsync -rc --exclude .git ./ y700:.config/quickshell/tablet-m3/`. File watching is off: restart with `qs ipc -c tablet-m3 call shell quit` then `~/.config/quickshell/tablet-m3/bin/tablet-m3-mode tablet-m3`. Status bar can show the measured refresh rate (Settings → Status bar; `bin/tablet-m3-refresh`) |
 | Rotation | `tablet-m3-rotate` / autorotate | Rotates DSI-1 and syncs touch orientation |
 | Packages | `[y700]` local repo `/srv/y700-repo` | Built from `~/y700-pkgs` (PC copy `~/y700/y700-pkgs`, git): `linux-y700`, `mesa-y700-gen4`, `qcom-va-driver`, `libcamera-y700`, `fastrpc-y700`, `tb322fc-sensors`, `iio-sensor-proxy-y700`, `y700-charge`, `y700-thermal`, `y700-usb-net`, `y700-audio`, `noctalia`, Steam/gamescope/Decky (h0cheung). README in the repo |
-| Enabled services | systemd | `armada-control`, `armada-decky-sync`, `armada-powerd`, `hexagonrpcd-sensors`, `tb322fc-gyro-bridge`, `tb322fc-hall-lid`, `y700-charged`, `y700-slot-mark-good.timer` |
+| Enabled services | systemd | `armada-control`, `armada-decky-sync`, `armada-powerd`, `hexagonrpcd-sensors`, `tb322fc-gyro-bridge`, `tb322fc-hall-lid`, `y700-slot-mark-good.timer` |
 | Boot tooling | `/usr/local/lib/y700-boot` | `armada-boot-install`, `y700-slot-mark` ([BOOT.md](BOOT.md)) |
 | Test tools | `~/build` | `vblank-intervals.py` (real refresh intervals via DRM vblank waits), `vrr-test.sh`, `avr-clip-{30,48}.mkv` |
 

@@ -1,0 +1,122 @@
+# Mesa for the Adreno 830, cross-compiled by cross-build.sh. Replaces the h0cheung packages the tablet renders with
+# (freedreno, zink, llvmpipe, turnip, lavapipe and the Vulkan layers). OpenCL has its own recipe.
+pkgbase=mesa-y700-gen4
+pkgname=(mesa-y700-gen4 vulkan-freedreno-y700-gen4 vulkan-swrast-y700-gen4
+         vulkan-mesa-layers-y700-gen4 vulkan-mesa-implicit-layers-y700-gen4)
+pkgver=26.3.1
+pkgrel=3
+epoch=1
+url='https://www.mesa3d.org/'
+arch=(aarch64)
+license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
+options=(!lto !strip !debug)
+source=("https://archive.mesa3d.org/mesa-$pkgver.tar.xz"{,.sig}
+        0001-disable-turnip-sparse-sync.patch
+        0003-ir3-disable-bindless-ubo-const-lowering.patch
+        0004-ir3-support-half-wave-subgroups.patch
+        0005-ir3-sanitize-a8xx-cube-map-directions.patch
+        0006-tu-invalidate-a8xx-bindless-descriptors.patch
+        0007-tu-emulate-mesh-shaders.patch)
+validpgpkeys=(946D09B5E4C9845E63075FF1D961C596A7203456 71C4B75620BC75708B4BDB254C95FAAB3EB073EC
+              8703B6700E7EE06D7A39B8D6EDAE37B02CEB490D 57551DE15B968F6341C248F68D8E31AFC32428A6
+              A5CC9FEC93F2F837CB044912336909B6B25FADFA E3E8F480C52ADD73B278EE78E1ECBE07D7D70895)
+sha256sums=('4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961' SKIP
+            '65bb19edfe52edf701d55fea78e097aaa396b267bbe71d51d4c4b225e8a40b22'
+            '394122180007fd95d85a4d5f3e84f572ee40b6e8026fa83cad9bcd12082ba79a'
+            'ed4c8a6ed79ff1d592de4e87aef0cfc03498e1a64f6a427667197672abc6cd3b'
+            'f276839c01f6858add8c26d081724443d3d40aa5bc4d83ddcd75df8415762c8a'
+            'ec1cb7a4104fb3f5ba5f5e3524ea3ea24c31afce32836e50cc78aec05acb9ac8'
+            '6d8ff314f9bfc8ce42766f8da96581657e3ba6e6a5c584982f72f9aec4b44de5')
+
+prepare() {
+  cd mesa-$pkgver
+  patch -Np1 --fuzz=0 -i ../0001-disable-turnip-sparse-sync.patch
+  patch -Np1 --fuzz=0 -i ../0003-ir3-disable-bindless-ubo-const-lowering.patch
+  patch -Np1 --fuzz=0 -i ../0004-ir3-support-half-wave-subgroups.patch
+  patch -Np1 --fuzz=0 -i ../0005-ir3-sanitize-a8xx-cube-map-directions.patch
+  patch -Np1 --fuzz=0 -i ../0006-tu-invalidate-a8xx-bindless-descriptors.patch
+  patch -Np1 --fuzz=0 -i ../0007-tu-emulate-mesh-shaders.patch
+  # the package release in the version string makes Chromium drop its GPU cache
+  echo "$pkgver-arch$epoch.$pkgrel" >VERSION
+}
+
+build() {
+  meson setup mesa-$pkgver build --cross-file "$X/cross.ini" \
+    --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --wrap-mode nodownload \
+    --optimization 2 -D b_ndebug=true -D b_pie=true \
+    -D platforms=x11,wayland -D glvnd=enabled -D glx=dri -D egl=enabled -D gbm=enabled -D gles1=disabled -D gles2=enabled \
+    -D gallium-drivers=freedreno,zink,llvmpipe,softpipe -D vulkan-drivers=freedreno,swrast -D freedreno-kmds=msm,virtio \
+    -D llvm=enabled -D shared-llvm=enabled -D gallium-extra-hud=true -D lmsensors=enabled \
+    -D gallium-va=disabled -D gallium-rusticl=false -D teflon=false -D video-codecs=all -D vulkan-layers=device-select,intel-nullhw,overlay,screenshot,vram-report-limit \
+    -D valgrind=disabled -D libunwind=disabled -D android-libbacktrace=disabled -D intel-rt=disabled -D html-docs=disabled \
+    -D vulkan-loader-rpath= -D vulkan-manifest-per-architecture=false
+  meson compile -C build
+}
+
+package_mesa-y700-gen4() {
+  pkgdesc='Open-source OpenGL drivers (freedreno, zink, llvmpipe) for the Y700 Gen4'
+  depends=(expat glibc libdrm libelf libgcc libglvnd libstdc++ libx11 libxcb libxext libxshmfence libxxf86vm llvm-libs
+           lm_sensors spirv-tools wayland zlib zstd)
+  provides=("mesa=$epoch:$pkgver-$pkgrel" "mesa-libgl=$epoch:$pkgver-$pkgrel" opengl-driver)
+  conflicts=(mesa 'mesa-libgl<17.0.1-2' mesa-y700-gen4-git)
+  replaces=(mesa)
+
+  meson install -C build --destdir "$pkgdir" --no-rebuild
+  local s=$srcdir/split
+  rm -rf "$s"; mkdir -p "$s"/{turnip,lvp}/usr/{lib,share/vulkan/icd.d} "$s"/{layers,implicit}/usr/{lib,share/vulkan} "$s/layers/usr/bin"
+  cd "$pkgdir/usr"
+  mv lib/libvulkan_freedreno.so "$s/turnip/usr/lib/"; mv share/vulkan/icd.d/freedreno_icd*.json "$s/turnip/usr/share/vulkan/icd.d/"
+  mv lib/libvulkan_lvp.so "$s/lvp/usr/lib/"; mv share/vulkan/icd.d/lvp_icd*.json "$s/lvp/usr/share/vulkan/icd.d/"
+  mv lib/libVkLayer_MESA_device_select.so "$s/implicit/usr/lib/"; mv share/vulkan/implicit_layer.d "$s/implicit/usr/share/vulkan/"
+  mv lib/libVkLayer_*.so "$s/layers/usr/lib/"; mv share/vulkan/explicit_layer.d "$s/layers/usr/share/vulkan/"
+  mv bin/mesa-{overlay,screenshot}-control.py "$s/layers/usr/bin/"
+  rmdir share/vulkan/icd.d share/vulkan bin  # fails if a split missed something
+  cd "$srcdir"
+  ln -sr "$pkgdir"/usr/lib/libGLX_{mesa,indirect}.so.0
+  find "$pkgdir" "$s" -type f -name '*.so*' -exec llvm-strip --strip-unneeded {} +
+  install -Dm644 mesa-$pkgver/docs/license.rst -t "$pkgdir/usr/share/licenses/$pkgname"
+}
+
+package_vulkan-freedreno-y700-gen4() {
+  pkgdesc='Open-source Vulkan driver for Adreno GPUs, for the Y700 Gen4'
+  depends=(expat glibc libdisplay-info libdrm libgcc libstdc++ libx11 libxcb libxshmfence spirv-tools systemd-libs
+           vulkan-icd-loader vulkan-mesa-implicit-layers-y700-gen4 wayland xcb-util-keysyms zlib zstd)
+  optdepends=('vulkan-mesa-layers-y700-gen4: additional vulkan layers')
+  provides=(vulkan-driver "vulkan-freedreno=$epoch:$pkgver-$pkgrel")
+  conflicts=(vulkan-freedreno vulkan-freedreno-y700-gen4-git)
+  replaces=(vulkan-freedreno)
+  cp -a split/turnip/usr "$pkgdir/"
+  install -Dm644 mesa-$pkgver/docs/license.rst -t "$pkgdir/usr/share/licenses/$pkgname"
+}
+
+package_vulkan-swrast-y700-gen4() {
+  pkgdesc='Open-source Vulkan driver for CPUs (lavapipe), for the Y700 Gen4'
+  depends=(expat glibc libdisplay-info libdrm libgcc libstdc++ libx11 libxcb libxshmfence llvm-libs spirv-tools systemd-libs
+           vulkan-icd-loader vulkan-mesa-implicit-layers-y700-gen4 wayland xcb-util-keysyms zlib zstd)
+  optdepends=('vulkan-mesa-layers-y700-gen4: additional vulkan layers')
+  provides=(vulkan-driver "vulkan-swrast=$epoch:$pkgver-$pkgrel")
+  conflicts=(vulkan-mesa vulkan-swrast vulkan-swrast-y700-gen4-git)
+  replaces=(vulkan-mesa vulkan-swrast)
+  cp -a split/lvp/usr "$pkgdir/"
+  install -Dm644 mesa-$pkgver/docs/license.rst -t "$pkgdir/usr/share/licenses/$pkgname"
+}
+
+package_vulkan-mesa-layers-y700-gen4() {
+  pkgdesc="Mesa's explicit Vulkan layers, for the Y700 Gen4"
+  depends=(glibc libgcc libpng libstdc++ python)
+  provides=("vulkan-mesa-layers=$epoch:$pkgver-$pkgrel")
+  conflicts=(vulkan-mesa-layer vulkan-mesa-layers vulkan-mesa-layers-y700-gen4-git)
+  replaces=(vulkan-mesa-layer vulkan-mesa-layers)
+  cp -a split/layers/usr "$pkgdir/"
+  install -Dm644 mesa-$pkgver/docs/license.rst -t "$pkgdir/usr/share/licenses/$pkgname"
+}
+
+package_vulkan-mesa-implicit-layers-y700-gen4() {
+  pkgdesc="Mesa's implicit Vulkan layers, for the Y700 Gen4"
+  depends=(glibc libdrm libxcb wayland)
+  provides=("vulkan-mesa-implicit-layers=$epoch:$pkgver-$pkgrel")
+  conflicts=(vulkan-mesa-device-select vulkan-mesa-implicit-layers vulkan-mesa-implicit-layers-y700-gen4-git)
+  replaces=(vulkan-mesa-device-select vulkan-mesa-implicit-layers)
+  cp -a split/implicit/usr "$pkgdir/"
+  install -Dm644 mesa-$pkgver/docs/license.rst -t "$pkgdir/usr/share/licenses/$pkgname"
+}

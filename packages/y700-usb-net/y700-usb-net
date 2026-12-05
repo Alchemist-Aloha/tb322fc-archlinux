@@ -1,0 +1,29 @@
+#!/bin/bash
+# SSH over USB-C: NCM gadget, tablet 10.55.0.1/24. Argument: UDC name. Safe to re-run.
+set -eu
+udc=$1 mac=02:79:37:30:30:01
+g=/sys/kernel/config/usb_gadget/y700
+if [[ ! -L $g/configs/c.1/ncm.usb0 ]]; then
+  mkdir -p $g/strings/0x409 $g/configs/c.1 $g/functions/ncm.usb0
+  echo 0x1d6b > $g/idVendor
+  echo 0x0104 > $g/idProduct
+  echo y700 > $g/strings/0x409/serialnumber
+  echo Lenovo > $g/strings/0x409/manufacturer
+  echo "Y700 USB network" > $g/strings/0x409/product
+  echo $mac > $g/functions/ncm.usb0/dev_addr
+  echo 02:79:37:30:30:02 > $g/functions/ncm.usb0/host_addr
+  ln -s $g/functions/ncm.usb0 $g/configs/c.1/
+fi
+# A role switch removes the UDC but leaves the old name behind; clear it before binding again.
+echo > $g/UDC 2>/dev/null || true
+echo "$udc" > $g/UDC
+udevadm settle -t 5 || true
+for a in /sys/class/net/*/address; do
+  [[ $(<"$a") == "$mac" ]] || continue
+  dev=$(basename "$(dirname "$a")")
+  ip addr replace 10.55.0.1/24 dev "$dev"
+  ip link set "$dev" up
+  exit 0
+done
+echo "gadget bound, but its network interface is missing" >&2
+exit 1

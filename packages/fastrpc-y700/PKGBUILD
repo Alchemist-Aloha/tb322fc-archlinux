@@ -1,0 +1,34 @@
+# Qualcomm CDSP (NPU) client library and access for the seat user. Needs the CDSP enabled in the kernel's device tree.
+# The proprietary DSP side (fastrpc_shell_unsigned_3, libc++.so.1, libc++abi.so.1 in /usr/share/qcom/y700/dsp/cdsp)
+# is not redistributable: firmware/fetch-firmware.sh extracts it from the official Lenovo image. QNN is not included.
+pkgname=fastrpc-y700
+pkgver=1.0.9
+pkgrel=2
+pkgdesc='FastRPC library for the Y700 Gen4 CDSP (Hexagon v79); DSP files come from firmware/fetch-firmware.sh'
+arch=(aarch64)
+url=https://github.com/qualcomm/fastrpc
+license=(BSD-3-Clause)
+depends=(glibc libyaml libbsd)
+source=("fastrpc-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        70-y700-cdsp.rules y700.yaml)
+sha256sums=(127f729a9fd34cbcdcc254a93702442ebe309e826b7be68be2c1ba6efde113a1
+            248cbb6e76bfdf464141e533c75fb9a041d7b51c280e8b55322d1d1a948f1a1b
+            fa1c2960d533307c60220ca1bff3435c585e9abb697bf64a42e88d07d2730a40)
+
+build() {
+  cd "fastrpc-$pkgver"
+  autoreconf -fi
+  ./configure --prefix=/usr --disable-static --with-config-base-dir=/usr/share/qcom/
+  make -C src libcdsprpc.la libcdsp_default_listener.la
+}
+
+package() {
+  cd "fastrpc-$pkgver"
+  # no ADSP/SDSP libraries or daemons: hexagonrpcd-sensors owns the ADSP
+  make -C src install-libLTLIBRARIES DESTDIR="$pkgdir" lib_LTLIBRARIES='libcdsprpc.la libcdsp_default_listener.la'
+  rm "$pkgdir"/usr/lib/*.la
+  install -Dm644 LICENSE.txt -t "$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 "$srcdir/70-y700-cdsp.rules" -t "$pkgdir/usr/lib/udev/rules.d"
+  install -Dm644 "$srcdir/y700.yaml" -t "$pkgdir/usr/share/qcom/conf.d"
+  install -d "$pkgdir/usr/share/qcom/y700/dsp/cdsp"
+}

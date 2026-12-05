@@ -1,0 +1,45 @@
+# Modules and headers of the TB322FC kernel, built from source (same commit and config as kernel/build-kernel.sh).
+# The kernel Image is not packaged: its built-in initramfs carries proprietary device firmware, so it is built
+# locally (kernel/build-kernel.sh) and installed with armada-boot-install. Keep _commit equal to kernel/kernel.env.
+pkgbase=linux-y700
+pkgname=(linux-y700 linux-y700-headers)
+_commit=02f6249cdc99c59e00af36ca60ae3e80069776af
+_kver=7.4.0-rc5-elden
+pkgver=7.4rc5.r02f6249c
+pkgrel=1
+arch=(aarch64)
+url=https://github.com/Alchemist-Aloha/tb322fc-linux-kernel
+license=(GPL-2.0-only)
+makedepends=(bc clang cpio flex bison lld llvm perl python tar xz zstd libelf pahole)
+options=(!strip !debug !lto)
+source=("linux-$_commit.tar.gz::$url/archive/$_commit.tar.gz" config)
+sha256sums=(SKIP SKIP)
+_make() { make -C "$srcdir/tb322fc-linux-kernel-$_commit" ARCH=arm64 LLVM=1 LOCALVERSION= "$@"; }
+
+prepare() {
+  cd tb322fc-linux-kernel-$_commit
+  cp ../config .config
+  # No firmware in CI: the Image is not used from here, the modules do not depend on it.
+  scripts/config --set-str INITRAMFS_SOURCE "" --set-str EXTRA_FIRMWARE ""
+  _make olddefconfig
+  [[ $(_make -s kernelrelease) == "$_kver" ]]
+}
+
+build() {
+  _make -j"$(nproc)" modules
+}
+
+package_linux-y700() {
+  pkgdesc='Kernel modules for the Lenovo Legion Y700 Gen 4 (kernel Image built locally, see kernel/build-kernel.sh)'
+  depends=(kmod)
+  _make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+  rm -f "$pkgdir/usr/lib/modules/$_kver"/{build,source}
+}
+
+package_linux-y700-headers() {
+  pkgdesc='Headers for building modules against linux-y700 (LLVM=1)'
+  depends=(clang lld llvm)
+  local b="$pkgdir/usr/lib/modules/$_kver/build"
+  _make run-command KBUILD_RUN_COMMAND="\$(srctree)/scripts/package/install-extmod-build $b"
+  cp "$srcdir/tb322fc-linux-kernel-$_commit/.config" "$b/.config"
+}

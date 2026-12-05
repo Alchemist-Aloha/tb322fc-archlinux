@@ -1,0 +1,3 @@
+# The logged-in seat user may use the CDSP; the -secure node stays root-only.
+SUBSYSTEM=="misc", KERNEL=="fastrpc-cdsp", TAG+="uaccess"
+SUBSYSTEM=="dma_heap", KERNEL=="system", TAG+="uaccess"

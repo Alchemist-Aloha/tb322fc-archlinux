@@ -1,0 +1,20 @@
+# h0cheung's als-bridge from his master branch: waits for the light sensor instead of exiting. The module is in linux-y700.
+pkgname=als-bridge
+pkgver=20260929
+pkgrel=3.1
+pkgdesc='Mirror SensorProxy ambient light into the als-bridge IIO device for Steam adaptive brightness'
+arch=(any)
+url=https://github.com/h0cheung/tb322fc-linux
+license=(GPL-2.0-or-later)
+depends=(python-gobject)
+source=(als-bridge-daemon.py als-bridge.service 90-als-bridge-proxy.rules)
+sha256sums=(5a95794a53298c10204062a54e82168d9fd41e42033c53251111ee62f890e504
+            b248c9844b4d01570bb4dbfaef257d86c7bbc6589f9b1662d7f67df719aef25a
+            5b5ac18aaa9dee5038ed63c8e50f4c4b590c4a3da79d8bc6d4125f4fe701ae24)
+
+package() {
+  install -Dm755 als-bridge-daemon.py -t "$pkgdir/usr/lib/alsbridge"
+  install -Dm644 als-bridge.service -t "$pkgdir/usr/lib/systemd/system"
+  install -Dm644 90-als-bridge-proxy.rules -t "$pkgdir/usr/lib/udev/rules.d"
+  install -Dm644 <(echo als-bridge) "$pkgdir/usr/lib/modules-load.d/als-bridge.conf"
+}

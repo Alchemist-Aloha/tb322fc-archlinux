@@ -1,0 +1,28 @@
+# VA-API for Qualcomm Iris, without the Hexagon DSP parts (they need ghc and the qcom-fastrpc package).
+# Needs the decode-order Iris kernel patch (in linux-y700).
+pkgname=qcom-va-driver
+pkgver=1.1.1
+pkgrel=1
+pkgdesc='VA-API backend for Qualcomm Iris stateful V4L2 decoding and H.264/HEVC encoding (no CDSP)'
+arch=(aarch64)
+url=https://github.com/radxa-pkg/libva-v4l2
+license=(MIT)
+depends=(glibc gcc-libs libva libdrm libglvnd mesa vulkan-icd-loader)
+makedepends=(git meson ninja vulkan-headers glslang)
+provides=("libva-v4l2=$pkgver")
+conflicts=(libva-v4l2)
+source=("git+$url.git#commit=0980a1decf26d34c9aa71cd0a4a0d25703a7a17f")
+sha256sums=(SKIP)
+
+build() {
+  arch-meson libva-v4l2 build -Dcdsp_vpp=disabled -Dgpu_copy=enabled -Dvulkan_vpp=enabled
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  DESTDIR="$pkgdir" meson install -C build --no-rebuild
+}
