@@ -2,7 +2,7 @@
 # Meson downloads the Rust crates and checks them against the hashes in Mesa's wrap files.
 pkgname=opencl-mesa-y700-gen4
 pkgver=26.3.1
-pkgrel=2
+pkgrel=3
 epoch=1
 pkgdesc='Open-source OpenCL driver (rusticl) for the Y700 Gen4; enable with RUSTICL_ENABLE=freedreno'
 url='https://www.mesa3d.org/'

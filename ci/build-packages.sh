@@ -21,7 +21,7 @@ for d in packages/*/; do
     n=$(basename "$d")
     [[ -z ${ONLY:-} || " $ONLY " == *" $n "* ]] || continue
     todo=0
-    while read -r f; do grep -qxF "${f##*/}" repo/assets.txt || todo=1; done < <(cd "$d" && as_builder makepkg --packagelist)
+    while read -r f; do f=${f##*/}; grep -qxF "${f//:/.}" repo/assets.txt || todo=1; done < <(cd "$d" && as_builder makepkg --packagelist)
     [[ ${REBUILD:-false} == true ]] && todo=1
     ((todo)) || { echo "== $n: up to date"; continue; }
     echo "== $n: building"
@@ -38,7 +38,9 @@ for d in packages/*/; do
 done
 
 cd repo/new
-shopt -s nullglob; pkgs=(*.pkg.tar.*)
+shopt -s nullglob
+for f in *:*.pkg.tar.*; do mv "$f" "${f//:/.}"; done   # GitHub turns ':' (epoch) into '.' in asset names
+pkgs=(*.pkg.tar.*)
 ((${#pkgs[@]})) || { echo "nothing new"; ((${#failed[@]} == 0)); exit; }
 # continue the published database (downloaded as plain $REPO.db / $REPO.files)
 for x in db files; do [[ -f ../$REPO.$x ]] && cp "../$REPO.$x" "$REPO.$x.tar.gz"; done

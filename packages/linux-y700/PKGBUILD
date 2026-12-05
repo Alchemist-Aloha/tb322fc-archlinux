@@ -26,7 +26,7 @@ prepare() {
 }
 
 build() {
-  _make -j"$(nproc)" modules
+  _make -j"$(nproc)" vmlinux modules   # modpost checks the modules against vmlinux
 }
 
 package_linux-y700() {

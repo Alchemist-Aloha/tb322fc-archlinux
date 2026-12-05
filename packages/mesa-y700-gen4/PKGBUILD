@@ -1,4 +1,4 @@
-# Mesa for the Adreno 830, cross-compiled by cross-build.sh. Replaces the h0cheung packages the tablet renders with
+# Mesa for the Adreno 830, built natively (CI: Arch Linux ARM container on an arm64 runner). Replaces the h0cheung packages the tablet renders with
 # (freedreno, zink, llvmpipe, turnip, lavapipe and the Vulkan layers). OpenCL has its own recipe.
 pkgbase=mesa-y700-gen4
 pkgname=(mesa-y700-gen4 vulkan-freedreno-y700-gen4 vulkan-swrast-y700-gen4
@@ -9,6 +9,10 @@ epoch=1
 url='https://www.mesa3d.org/'
 arch=(aarch64)
 license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
+makedepends=(clang cmake elfutils expat glslang libdisplay-info libdrm libglvnd libpng libx11 libxcb libxext libxml2
+             libxrandr libxshmfence libxxf86vm llvm lm_sensors meson python-mako python-packaging python-ply python-yaml
+             spirv-llvm-translator spirv-tools systemd vulkan-icd-loader wayland wayland-protocols xcb-util-keysyms
+             xorgproto zstd)
 options=(!lto !strip !debug)
 source=("https://archive.mesa3d.org/mesa-$pkgver.tar.xz"{,.sig}
         0001-disable-turnip-sparse-sync.patch
@@ -41,8 +45,7 @@ prepare() {
 }
 
 build() {
-  meson setup mesa-$pkgver build --cross-file "$X/cross.ini" \
-    --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --wrap-mode nodownload \
+  arch-meson mesa-$pkgver build \
     --optimization 2 -D b_ndebug=true -D b_pie=true \
     -D platforms=x11,wayland -D glvnd=enabled -D glx=dri -D egl=enabled -D gbm=enabled -D gles1=disabled -D gles2=enabled \
     -D gallium-drivers=freedreno,zink,llvmpipe,softpipe -D vulkan-drivers=freedreno,swrast -D freedreno-kmds=msm,virtio \
