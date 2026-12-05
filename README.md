@@ -65,12 +65,12 @@ kshimc/build-kshimc-image.sh --stock-boot stock-boot.img --keys ~/tb322fc-keys \
 # 3. Rootfs (root needed for loop mount and systemd-nspawn)
 sudo rootfs/build-rootfs.sh --keys ~/tb322fc-keys --kernel build/arch/arm64/boot/Image \
     --dtb build/arch/arm64/boot/dts/qcom/sm8750-lenovo-elden.dtb \
-    --modules stage/lib/modules/<release> [--firmware <your firmware tree>] --out out-rootfs
+    --modules stage/lib/modules/<release> [--firmware <your firmware tree>] [--desktop xfce --size 8G] --out out-rootfs
 ```
 
 The kernel embeds its own initramfs (`CONFIG_INITRAMFS_SOURCE`: BusyBox, `kernel/initramfs-init` as `/init`, early DSP/audio firmware), its DTB and a forced command line; see `docs/KERNEL.md`. The author's initramfs cpio contains device firmware and is not published.
 
-The rootfs is Arch Linux ARM's aarch64 base without its kernel, plus NetworkManager, OpenSSH and sudo. Device firmware (GPU zap, Wi-Fi, Bluetooth, DSP) is not redistributable: extract it from your own Android partitions and pass it with `--firmware` (layout of `/usr/lib/firmware`; see `docs/COMPONENTS.md` and h0cheung's `firmware.json` for the file list).
+The rootfs is Arch Linux ARM's aarch64 base without its kernel, plus NetworkManager, OpenSSH and sudo. `--desktop xfce` adds a minimal X11 desktop: XFCE, LightDM, the Onboard touch keyboard and NetworkManager's applet, scaled ×2 for the 3040×1904 panel (portrait, as the panel reports it; rotating the screen needs a matching touch transform). Not yet tried on the tablet. Device firmware (GPU zap, Wi-Fi, Bluetooth, DSP) is not redistributable: extract it from your own Android partitions and pass it with `--firmware` (layout of `/usr/lib/firmware`; see `docs/COMPONENTS.md` and h0cheung's `firmware.json` for the file list).
 
 **Tablet, in fastboot:**
 
