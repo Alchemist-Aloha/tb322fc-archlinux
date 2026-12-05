@@ -1,6 +1,6 @@
 # Arch Linux image design
 
-How a TB322FC Arch Linux image is put together from public sources. Status 2026-12-05: firmware and kernel scripts tested (RAM boot); package CI publishing; `rootfs/build-rootfs.sh` implements the design below, not yet built or booted.
+How a TB322FC Arch Linux image is put together from public sources. Status 2026-12-05: firmware and kernel scripts tested (RAM boot); package CI publishing; `rootfs/build-rootfs.sh` implements the design below; its in-image setup ran clean in an ALARM container against the published repo (all packages, services, SDDM, skel), the full image is not yet built or booted.
 
 ## Principle
 
