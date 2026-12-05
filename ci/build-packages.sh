@@ -26,7 +26,10 @@ for d in packages/*/; do
     ((todo)) || { echo "== $n: up to date"; continue; }
     echo "== $n: building"
     if [[ -d $d/keys/pgp ]]; then as_builder gpg -q --import "$d"/keys/pgp/*.asc; fi
-    mapfile -t deps < <(cd "$d" && as_builder makepkg --printsrcinfo | sed -n 's/^\t\(make\|check\)\?depends = \([^<>=]*\).*/\2/p' | sort -u)
+    srcinfo=$(cd "$d" && as_builder makepkg --printsrcinfo)
+    # dependencies, minus the recipe's own split packages (mesa's depend on each other)
+    mapfile -t deps < <(comm -23 <(sed -n 's/^\t\(make\|check\)\?depends = \([^<>=]*\).*/\2/p' <<<"$srcinfo" | sort -u) \
+        <(sed -n 's/^pkgname = //p' <<<"$srcinfo" | sort -u))
     # one failed package does not stop the others; the job still fails at the end
     if ! { ((${#deps[@]} == 0)) || pacman -S --noconfirm --needed --asdeps "${deps[@]}"; } \
         || ! (cd "$d" && as_builder makepkg --noconfirm --cleanbuild); then
