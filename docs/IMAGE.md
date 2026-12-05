@@ -1,6 +1,6 @@
 # Arch Linux image design
 
-How a TB322FC Arch Linux image is put together from public sources. Status 2026-12-05: firmware, kernel and package CI are written and tested; `rootfs/build-rootfs.sh` still builds the older XFCE variant and is being reworked to the design below.
+How a TB322FC Arch Linux image is put together from public sources. Status 2026-12-05: firmware and kernel scripts tested (RAM boot); package CI publishing; `rootfs/build-rootfs.sh` implements the design below, not yet built or booted.
 
 ## Principle
 
@@ -29,7 +29,7 @@ The kernel Image carries a built-in initramfs with the device firmware (remotepr
 
 A prebuilt Image in a release of the kernel fork was considered and rejected for the same firmware reason. Loading firmware from an external initrd instead (so the Image could be public) was tried and did not boot (RESEARCH-LOG §33).
 
-## Rootfs (target)
+## Rootfs
 
 | | |
 | --- | --- |
@@ -37,10 +37,10 @@ A prebuilt Image in a release of the kernel fork was considered and rejected for
 | Repos | ALARM core/extra/alarm + `[tb322fc-archlinux]` (`SigLevel = Optional TrustAll`, `Server = https://github.com/Alchemist-Aloha/tb322fc-archlinux/releases/download/repository`) |
 | Device packages | `linux-y700`, `hexagonrpc-y700`, `tablet-m3`, `y700-audio`, `tb322fc-sensors`, `iio-sensor-proxy-y700`, `als-bridge`, `mesa-y700-gen4`, `qcom-va-driver`, `fastrpc-y700`, `y700-upower-charge-limit`, `y700-usb-net` |
 | Desktop (default) | **tablet-m3**: Hyprland + the Quickshell tablet shell (from the `tablet-m3` package) |
-| Desktop (second session) | **KDE Plasma**: `plasma-desktop konsole dolphin kscreen plasma-nm plasma-pa powerdevil bluedevil xdg-desktop-portal-kde maliit-keyboard` |
+| Desktop (second session) | **KDE Plasma**: `plasma-desktop konsole dolphin kscreen plasma-nm plasma-pa powerdevil bluedevil xdg-desktop-portal-kde plasma-keyboard` |
 | Login | SDDM on Wayland (KWin greeter, `qtvirtualkeyboard`, Breeze), autologin of `alarm` into `hyprland.desktop`; Plasma selectable at the greeter after logout |
 | Accounts | `alarm` / `alarm` (wheel, sudo), not expired; `root` locked |
-| Firmware | `out-firmware/lib/firmware` → `/usr/lib/firmware` (Iris video and the sound card are modules and load it from here); `hexagonrpc/` → `/var/lib/hexagonrpc` (0700); `hexagonrpc/dsp/cdsp` → `/usr/share/qcom/y700/dsp/cdsp` (fastrpc-y700) |
+| Firmware | `out-firmware/lib/firmware` → `/usr/lib/firmware` (Iris video and the sound card are modules and load it from here); `hexagonrpc/` → `/var/lib/hexagonrpc` (0700), `--sensor-state` → `sensors/state`; `hexagonrpc/dsp/cdsp` → `/usr/share/qcom/y700/dsp/cdsp` (fastrpc-y700) |
 | Boot kit | `/root/y700-boot-setup`: `armada-boot-prep`, `armada-boot-install`, slot-mark timer, the Image, the manifest key |
 | Network | NetworkManager (ALARM's), OpenSSH, `y700-usb-net` (USB-C gadget network) |
 
@@ -51,6 +51,6 @@ A prebuilt Image in a release of the kernel fork was considered and rejected for
 ## Known gaps
 
 - `qcom/vpu/vpu35_p4.mbn` (hardware video decode) is not in the ROM; pass it with `build-kernel.sh --extra-firmware` / copy it into the rootfs if you have it.
-- Sensor calibration (`persist/sensors`, per device) must be read from your own tablet (`firmware/collect-sensor-state.sh`, to be written); without it hexagonrpcd starts with empty state.
+- Sensor calibration (`persist/sensors`, per device) must be read from your own tablet (`firmware/collect-sensor-state.sh`, then `build-rootfs.sh --sensor-state`); without it hexagonrpcd starts with empty state.
 - No charge-limit hold during suspend (kernel software charge control runs only while awake).
 - The kernel package build needs the pinned commit to be on the public kernel fork.
