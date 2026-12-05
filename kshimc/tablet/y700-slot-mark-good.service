@@ -1,0 +1,8 @@
+[Unit]
+Description=Mark the active A/B boot slot successful (Linux boot counting)
+Documentation=file:///usr/local/lib/y700-boot/y700-slot-mark
+ConditionPathExists=/usr/local/lib/y700-boot/y700-slot-mark
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/y700-boot/y700-slot-mark good

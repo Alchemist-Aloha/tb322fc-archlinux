@@ -1,0 +1,53 @@
+--- a/arch/arm64/Kconfig
++++ b/arch/arm64/Kconfig
+@@ -2432,6 +2432,20 @@
+ 	  protocol even if the corresponding data is present in the ACPI
+ 	  MADT table.
+ 
++config BUILTIN_DTB
++	bool "Built-in device tree"
++	depends on OF
++	select GENERIC_BUILTIN_DTB
++	help
++	  Link a selected device tree into the kernel and use it instead of
++	  the tree supplied by the bootloader.
++
++config BUILTIN_DTB_NAME
++	string "Built-in device tree source"
++	depends on BUILTIN_DTB
++	help
++	  DTS path without suffix, relative to arch/arm64/boot/dts.
++
+ config CMDLINE
+ 	string "Default kernel command string"
+ 	default ""
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -289,7 +289,12 @@
+ 	early_fixmap_init();
+ 	early_ioremap_init();
+ 
++#ifdef CONFIG_BUILTIN_DTB
++	setup_machine_fdt(__pa_symbol(__dtb_start));
++	pr_info("Using built-in device tree\n");
++#else
+ 	setup_machine_fdt(__fdt_pointer);
++#endif
+ 
+ 	/*
+ 	 * Initialise the static keys early as they may be enabled by the
+@@ -338,8 +343,12 @@
+ 	/* Parse the ACPI tables for possible boot-time configuration */
+ 	acpi_boot_table_init();
+ 
+-	if (acpi_disabled)
+-		unflatten_device_tree();
++	if (acpi_disabled) {
++		if (IS_ENABLED(CONFIG_BUILTIN_DTB))
++			unflatten_and_copy_device_tree();
++		else
++			unflatten_device_tree();
++	}
+ 
+ 	bootmem_init();
+ 

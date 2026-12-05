@@ -1,0 +1,8 @@
+*.pem
+*.key
+*.img
+*.bin
+*.ko
+*.cpio
+armada-boot.env
+armada_disk_boot_key.h

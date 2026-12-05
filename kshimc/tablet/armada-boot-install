@@ -1,0 +1,74 @@
+#!/bin/bash
+# Install a Linux kernel for kShimC disk boot: no boot image rebuild, no flashing.
+#   sudo armada-boot-install /path/to/Image [--dtb board.dtb] [--initramfs initrd.cpio]
+# Writes /armada/boot on ARMADA_BOOT (mounted at /boot/armada): kernel.img,
+# initramfs.img, TB322FC/{board.dtb,manifest.bin,manifest.sig}, binding.bin.
+# The kernel installed before becomes /armada/recovery (kShimC's recovery set).
+# Takes effect on the next boot of the "Linux" menu entry.
+set -euo pipefail
+lib=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)
+MNT=/boot/armada
+KEY=/etc/y700-boot/armada-boot-p256.pem
+PUB=$lib/armada-boot-p256.pub
+dtb=$lib/elden-kshim.dtb
+initrd=$lib/empty-initrd.cpio
+image=
+while (( $# )); do
+    case $1 in
+        --dtb) dtb=$2; shift 2 ;;
+        --initramfs) initrd=$2; shift 2 ;;
+        -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+        *) [[ -z $image ]] || { echo "one kernel image only"; exit 1; }; image=$1; shift ;;
+    esac
+done
+[[ $EUID == 0 ]] || { echo "run with sudo"; exit 1; }
+[[ -f $image ]] || { echo "usage: armada-boot-install <Image> [--dtb f] [--initramfs f]"; exit 1; }
+[[ $(head -c 64 "$image" | tail -c 8 | head -c 4) == $'ARM\x64' ]] || { echo "$image is not a raw ARM64 Image"; exit 1; }
+[[ -s $initrd ]] || { echo "initramfs must be a non-empty file: $initrd"; exit 1; }
+[[ -f $KEY ]] || { echo "missing signing key $KEY (run armada-boot-prep)"; exit 1; }
+findmnt "$MNT" >/dev/null || mount "$MNT"
+[[ $(findmnt -no LABEL "$MNT") == ARMADA_BOOT ]] || { echo "$MNT is not ARMADA_BOOT"; exit 1; }
+# The kernel's initramfs write-protects every partition but the rootfs, ARMADA_BOOT
+# included (blockdev --setro). Lift that only while installing; restore it on any exit.
+dev=$(findmnt -no SOURCE "$MNT")
+protect() { sync; mount -o remount,ro "$MNT" 2>/dev/null; blockdev --setro "$dev"; }
+trap protect EXIT
+blockdev --setrw "$dev"
+mount -o remount,rw "$MNT"
+
+A=$MNT/armada
+rm -rf "$A/.new" "$A/recovery"                 # 256 MiB holds two kernels: free the old recovery first
+mkdir -p "$A/.new/TB322FC"
+cp "$image" "$A/.new/kernel.img"
+cp "$initrd" "$A/.new/initramfs.img"
+cp "$dtb" "$A/.new/TB322FC/board.dtb"
+# kShimC requires /chosen/armada,release-commit in the board DTB to equal the binding's
+# commit (it ties the DTB to the deployment); use the kernel's SHA-256 for both.
+commit=$(sha256sum "$A/.new/kernel.img" | cut -d' ' -f1)
+fdtput -c "$A/.new/TB322FC/board.dtb" /chosen 2>/dev/null || true
+fdtput -t s "$A/.new/TB322FC/board.dtb" /chosen armada,release-commit "$commit"
+[[ $(fdtget "$A/.new/TB322FC/board.dtb" /chosen armada,release-commit) == "$commit" ]]
+python3 -I "$lib/boot-disk-manifest.py" --model TB322FC --kernel "$A/.new/kernel.img" \
+    --initramfs "$A/.new/initramfs.img" --dtb "$A/.new/TB322FC/board.dtb" --output "$A/.new/TB322FC/manifest.bin" >/dev/null
+openssl dgst -sha256 -sign "$KEY" -out "$A/.new/TB322FC/manifest.sig" "$A/.new/TB322FC/manifest.bin"
+openssl dgst -sha256 -verify "$PUB" -signature "$A/.new/TB322FC/manifest.sig" "$A/.new/TB322FC/manifest.bin" >/dev/null
+# Deployment binding (ARMDEP1, 152 bytes). kShimC requires it and only feeds it into
+# ostree= / armada.deployment= kernel arguments, which this kernel's forced cmdline ignores.
+python3 -I - "$A/.new" "$commit" <<'PY'
+import hashlib, struct, sys, time
+d, commit = sys.argv[1], sys.argv[2]
+boot = hashlib.sha256(open(f"{d}/TB322FC/manifest.bin", "rb").read()).hexdigest()
+blob = b"ARMDEP1\0" + bytes([1]) + bytes(7) + boot.encode() + commit.encode() + struct.pack("<II", int(time.time()) & 0x7FFFFFFF, 0)
+assert len(blob) == 152
+open(f"{d}/binding.bin", "wb").write(blob)
+PY
+sync -f "$A/.new/kernel.img"
+[[ -d $A/boot ]] && mv "$A/boot" "$A/recovery"
+mv "$A/.new" "$A/boot"
+sync -f "$A/boot"
+echo "installed $(sha256sum "$image" | cut -c1-16) ($(stat -c %s "$image") bytes) as /armada/boot"
+[[ -d $A/recovery ]] && echo "previous kernel kept as /armada/recovery"
+df -h "$MNT" | tail -1
+# Boot counting: the new kernel is on trial until y700-slot-mark-good.timer marks a good boot;
+# if it never gets there, ABL falls back to boot_a (last-known-good) after 7 attempts.
+if [[ -x $lib/y700-slot-mark ]]; then "$lib/y700-slot-mark" trial; fi

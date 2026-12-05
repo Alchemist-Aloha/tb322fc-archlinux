@@ -1,0 +1,9 @@
+[Unit]
+Description=Mark the boot slot successful once Linux has been up for 90 s
+
+[Timer]
+OnBootSec=90s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,55 @@
+From 5f0f4779ed813eddd60010975200206722855b12 Mon Sep 17 00:00:00 2001
+From: AlchemistAloha <103620968+Alchemist-Aloha@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 18:40:59 -0500
+Subject: [PATCH 3/3] kshim: disk boot without an ARMADA_BACKUP settings store
+
+kshim_ufs_settings_read_boot() went through begin_config(), which needs
+the 2 GiB ARMADA_BACKUP partition written by the ArmadaOS installer.
+On an install that only has ARMADA_BOOT the read failed and the menu
+fell back to Android. Without an internal settings store, claim LUN 0
+through the same start()/finish() path and check it is the LUN opened
+at boot. ARMADA_BOOT is still authenticated by its filesystem UUID,
+the signed manifest and the payload hashes; boot logging stays off.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../src/drivers/storage_ufs_settings.c        | 23 ++++++++++++++++---
+ 1 file changed, 20 insertions(+), 3 deletions(-)
+
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/drivers/storage_ufs_settings.c b/devices/lenovo-tb323fu/boot/kshim-success-source/src/drivers/storage_ufs_settings.c
+index f08f6c65..17268145 100644
+--- a/devices/lenovo-tb323fu/boot/kshim-success-source/src/drivers/storage_ufs_settings.c
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/src/drivers/storage_ufs_settings.c
+@@ -207,9 +207,26 @@ int kshim_ufs_settings_read_boot(struct kshim_ufs_settings *b,
+ 	if (!b || !b->preflight || !reader)
+ 		return -1;
+ 
+-	r = begin_config(b, false, &current);
+-	if (r)
+-		return r;
++	if (b->settings.source == KSHIM_SETTINGS_INTERNAL) {
++		r = begin_config(b, false, &current);
++		if (r)
++			return r;
++	} else {
++		/*
++		 * No ARMADA_BACKUP settings store (a plain install that only
++		 * has ARMADA_BOOT): claim LUN 0 the same way and check it is the
++		 * LUN opened at boot. ARMADA_BOOT is still authenticated by its
++		 * filesystem UUID, signed manifest and payload hashes.
++		 */
++		r = start(b, false);
++		if (r)
++			return r;
++		if (b->lun.block.block_size != b->block_size ||
++		    b->lun.block.block_count != b->block_count) {
++			fr = finish(b);
++			return fr ? fr : KSHIM_STORAGE_FORMAT;
++		}
++	}
+ 
+ 	r = reader(&b->lun.block, ctx);
+ 
+-- 
+2.56.1
+

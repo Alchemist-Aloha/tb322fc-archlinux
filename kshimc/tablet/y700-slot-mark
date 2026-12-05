@@ -1,0 +1,48 @@
+#!/bin/bash
+# Qualcomm A/B boot counting for Linux (what Android's boot-control HAL does).
+#   y700-slot-mark good    mark the active slot successful (systemd timer after a good boot)
+#   y700-slot-mark trial   clear "successful" on the active slot, 7 retries (after a kernel install)
+#   y700-slot-mark show    print both slots
+# ABL decrements the retry count on every boot of a slot that is not marked successful and
+# switches to the other slot once it reaches 0. Here boot_a holds a self-contained
+# last-known-good kShimC image, so a kernel that never boots well falls back to it.
+# GPT attribute bits of boot_a/boot_b: 48-49 priority, 50 active, 51-53 retries, 54 successful,
+# 55 unbootable. Only the active boot partition's attribute bits are ever changed.
+set -euo pipefail
+DISK=/dev/sde PART_A=12 PART_B=45
+cmd=${1:-show}
+[[ $EUID == 0 ]] || { echo "run as root"; exit 1; }
+[[ $(lsblk -no PARTLABEL "${DISK}${PART_A}") == boot_a && $(lsblk -no PARTLABEL "${DISK}${PART_B}") == boot_b ]] \
+    || { echo "unexpected layout: ${DISK}${PART_A}/${DISK}${PART_B} are not boot_a/boot_b"; exit 1; }
+
+bits() { sfdisk --part-attrs "$DISK" "$1" | sed -n 's/.*GUID:\([0-9,]*\).*/\1/p' | tr ',' ' '; }
+has() { [[ " $1 " == *" $2 "* ]]; }
+show() {
+    for s in a b; do
+        n=$([[ $s == a ]] && echo $PART_A || echo $PART_B); b=$(bits "$n"); r=0
+        for i in 51 52 53; do if has "$b" $i; then r=$(( r | 1 << (i - 51) )); fi; done
+        echo "boot_$s: active=$(has "$b" 50 && echo y || echo n) retries=$r successful=$(has "$b" 54 && echo y || echo n) unbootable=$(has "$b" 55 && echo y || echo n)"
+    done
+}
+if [[ $cmd == show ]]; then show; exit 0; fi
+
+if has "$(bits $PART_B)" 50; then part=$PART_B; elif has "$(bits $PART_A)" 50; then part=$PART_A
+else echo "no active slot"; exit 1; fi
+cur=$(bits $part)
+keep=""; for i in $cur; do if (( i < 51 || i > 55 )); then keep+="$i "; fi; done   # priority, active, other bits
+case $cmd in
+    good)  if has "$cur" 54 && ! has "$cur" 55; then exit 0; fi; new="$keep 51 52 53 54" ;;
+    trial) if ! has "$cur" 54 && ! has "$cur" 55 && has "$cur" 51 && has "$cur" 52 && has "$cur" 53; then exit 0; fi
+           new="$keep 51 52 53" ;;
+    *) echo "usage: y700-slot-mark good|trial|show"; exit 1 ;;
+esac
+attrs="GUID:$(echo $new | tr ' ' '\n' | sort -n | paste -sd,)"
+
+before=$(sfdisk --dump "$DISK" | grep -v "^${DISK}${part} :")
+blockdev --setrw "$DISK"
+trap 'blockdev --setro "$DISK"' EXIT
+sfdisk --no-reread --no-tell-kernel -q --part-attrs "$DISK" "$part" "$attrs"
+after=$(sfdisk --dump "$DISK" | grep -v "^${DISK}${part} :")
+[[ $before == "$after" ]] || { echo "ERROR: other GPT entries changed on $DISK; restore from ~/y700-boot-backup/gpt-sde.sfdisk"; exit 1; }
+echo "$cmd: ${DISK}${part} $attrs"
+show

@@ -1,0 +1,71 @@
+#!/bin/bash
+# One-time: turn the 256 MiB Qualcomm "rawdump" partition into ARMADA_BOOT, the ext4
+# partition kShimC (disk boot) reads the Linux kernel from. Dry run unless --apply.
+#   sudo armada-boot-prep            # show what would happen
+#   sudo armada-boot-prep --apply    # do it
+# Before changing anything it saves the partition and the GPT under $BACKUP.
+set -euo pipefail
+here=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)
+. "$here/armada-boot.env"                    # BOOT_UUID, ROOT_UUID (must match the boot image)
+DISK=/dev/sda PART=14 DEV=/dev/sda14
+LINUX_FS_TYPE=0FC63DAF-8483-4772-8E79-3D69D8477DE4
+MNT=/boot/armada
+KEYDIR=/etc/y700-boot
+BACKUP=${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}/y700-boot-backup
+apply=0; [[ ${1:-} == --apply ]] && apply=1
+[[ $EUID == 0 ]] || { echo "run with sudo"; exit 1; }
+run() { echo "+ $*"; if (( apply )); then "$@"; fi; }
+
+label=$(lsblk -no PARTLABEL "$DEV"); size=$(lsblk -bno SIZE "$DEV")
+echo "partition $DEV: label '$label', $((size >> 20)) MiB, type $(lsblk -no PARTTYPE "$DEV")"
+[[ $label == rawdump || $label == ARMADA_BOOT ]] || { echo "refusing: $DEV is '$label', not rawdump"; exit 1; }
+[[ $size == 268435456 ]] || { echo "refusing: unexpected size $size"; exit 1; }
+findmnt -S "$DEV" >/dev/null && { echo "refusing: $DEV is mounted"; exit 1; }
+
+if [[ $label == rawdump ]]; then
+    nonzero=$(head -c 16M "$DEV" | tr -d '\0' | wc -c)
+    echo "first 16 MiB of rawdump: $nonzero non-zero bytes (0 = never written)"
+    run mkdir -p "$BACKUP"
+    echo "+ dd $DEV | zstd > $BACKUP/rawdump-sda14.img.zst"
+    (( apply )) && dd if="$DEV" bs=4M status=none | zstd -q -T0 -o "$BACKUP/rawdump-sda14.img.zst"
+    echo "+ sfdisk --dump $DISK > $BACKUP/gpt-sda-before-armada.sfdisk"
+    (( apply )) && sfdisk --dump "$DISK" > "$BACKUP/gpt-sda-before-armada.sfdisk"
+    # Name for kShimC (it finds ARMADA_BOOT by GPT name); Linux type so crash-dump
+    # firmware that looks for the RawDump type GUID never writes into it.
+    run sfdisk --no-reread --part-label "$DISK" "$PART" ARMADA_BOOT
+    run sfdisk --no-reread --part-type "$DISK" "$PART" "$LINUX_FS_TYPE"
+    run partx -u "$DISK"
+    run udevadm settle
+fi
+
+if [[ $(lsblk -no FSTYPE "$DEV" 2>/dev/null) != ext4 ]] || (( !apply )); then
+    # kShimC's reader needs 4 KiB blocks, 256-byte inodes and extents; no inline_data.
+    run mkfs.ext4 -q -F -b 4096 -I 256 -O ^inline_data -U "$BOOT_UUID" -L ARMADA_BOOT "$DEV"
+fi
+run mkdir -p "$MNT"
+grep -q "$BOOT_UUID" /etc/fstab || {
+    echo "+ append to /etc/fstab: UUID=$BOOT_UUID $MNT ext4 ro,noatime,nofail 0 0"
+    (( apply )) && echo "UUID=$BOOT_UUID $MNT ext4 ro,noatime,nofail 0 0" >> /etc/fstab
+}
+run systemctl daemon-reload
+run mount "$MNT"
+run mkdir -p "$MNT/armada/boot/TB322FC" "$MNT/armada/recovery/TB322FC"
+
+if [[ -f $here/armada-boot-p256.pem ]]; then
+    run install -d -m 700 "$KEYDIR"
+    run install -m 600 "$here/armada-boot-p256.pem" "$KEYDIR/armada-boot-p256.pem"
+    run rm -f "$here/armada-boot-p256.pem"
+fi
+
+# The installer and what it needs, in /usr/local/lib/y700-boot.
+LIB=/usr/local/lib/y700-boot
+run install -d "$LIB"
+run install -m 755 "$here/armada-boot-install" "$here/armada-boot-prep" "$LIB/"
+run install -m 644 "$here/armada-boot.env" "$here/armada-boot-p256.pub" "$here/boot-disk-manifest.py" \
+    "$here/elden-kshim.dtb" "$here/empty-initrd.cpio" "$LIB/"
+run ln -sf "$LIB/armada-boot-install" /usr/local/sbin/armada-boot-install
+run install -m 755 "$here/y700-slot-mark" "$LIB/"
+run install -m 644 "$here/y700-slot-mark-good.service" "$here/y700-slot-mark-good.timer" /etc/systemd/system/
+run systemctl daemon-reload
+run systemctl enable y700-slot-mark-good.timer
+(( apply )) && { lsblk -o NAME,PARTLABEL,PARTTYPE,FSTYPE,UUID,MOUNTPOINT "$DEV"; echo done; } || echo "dry run; rerun with --apply"

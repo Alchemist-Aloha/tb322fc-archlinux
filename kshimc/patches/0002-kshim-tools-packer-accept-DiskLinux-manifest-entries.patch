@@ -1,0 +1,69 @@
+From 924e51fca7edc24a3eeabcd5151bb072a7f64d5b Mon Sep 17 00:00:00 2001
+From: AlchemistAloha <103620968+Alchemist-Aloha@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 18:07:39 -0500
+Subject: [PATCH 2/3] kshim-tools: packer: accept DiskLinux manifest entries
+
+Type=DiskLinux (MF_ENTRY_TYPE_DISK_LINUX, 7) packs a 64-byte ARMDSK1
+descriptor as an executable entry. kShimC built with KSHIM_DISK_BOOT
+then loads the kernel, initramfs and DTB named by the signed manifest
+on the ARMADA_BOOT partition when that menu entry is chosen. The
+packer had no way to emit this entry type; the existing payload_from,
+payload_from_nonbase and dtb_alignment tests still pass.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/kshim-tools/vendor/packer/inc/manifest.h     | 1 +
+ packages/kshim-tools/vendor/packer/src/image_format.c | 4 +++-
+ packages/kshim-tools/vendor/packer/src/pack_config.c  | 2 ++
+ 3 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/packages/kshim-tools/vendor/packer/inc/manifest.h b/packages/kshim-tools/vendor/packer/inc/manifest.h
+index 13c34eb9..bc9bb97a 100644
+--- a/packages/kshim-tools/vendor/packer/inc/manifest.h
++++ b/packages/kshim-tools/vendor/packer/inc/manifest.h
+@@ -25,6 +25,7 @@ typedef enum {
+   MF_ENTRY_TYPE_BLOB,
+   MF_ENTRY_TYPE_DTB,
+   MF_ENTRY_TYPE_MANIFEST,
++  MF_ENTRY_TYPE_DISK_LINUX,
+ } ManifestEntryType;
+ 
+ // Bitmap flags.
+diff --git a/packages/kshim-tools/vendor/packer/src/image_format.c b/packages/kshim-tools/vendor/packer/src/image_format.c
+index cda8cb0a..e48bb40f 100644
+--- a/packages/kshim-tools/vendor/packer/src/image_format.c
++++ b/packages/kshim-tools/vendor/packer/src/image_format.c
+@@ -64,7 +64,7 @@ bool image_inspect_arm64_linux(const FileContent *file, Arm64ImageInfo *info)
+ bool manifest_entry_type_is_executable(uint32_t type)
+ {
+   return type == MF_ENTRY_TYPE_LINUX || type == MF_ENTRY_TYPE_FREE_EXEC ||
+-         type == MF_ENTRY_TYPE_SHIM;
++         type == MF_ENTRY_TYPE_SHIM || type == MF_ENTRY_TYPE_DISK_LINUX;
+ }
+ 
+ const char *manifest_entry_type_name(uint32_t type)
+@@ -80,6 +80,8 @@ const char *manifest_entry_type_name(uint32_t type)
+     return "Blob";
+   case MF_ENTRY_TYPE_DTB:
+     return "DTB";
++  case MF_ENTRY_TYPE_DISK_LINUX:
++    return "DiskLinux";
+   default:
+     return NULL;
+   }
+diff --git a/packages/kshim-tools/vendor/packer/src/pack_config.c b/packages/kshim-tools/vendor/packer/src/pack_config.c
+index 89a1bda2..c06f5253 100644
+--- a/packages/kshim-tools/vendor/packer/src/pack_config.c
++++ b/packages/kshim-tools/vendor/packer/src/pack_config.c
+@@ -84,6 +84,8 @@ static bool parse_image_type(const char *value, uint32_t *result)
+       {"Linux", MF_ENTRY_TYPE_LINUX}, {"FreeExec", MF_ENTRY_TYPE_FREE_EXEC},
+       {"Shim", MF_ENTRY_TYPE_SHIM},   {"Blob", MF_ENTRY_TYPE_BLOB},
+       {"DTB", MF_ENTRY_TYPE_DTB},     {"Manifest", MF_ENTRY_TYPE_MANIFEST},
++      /* 64-byte ARMDSK1 descriptor: kShimC loads the kernel from ARMADA_BOOT */
++      {"DiskLinux", MF_ENTRY_TYPE_DISK_LINUX},
+   };
+ 
+   for (size_t index = 0; index < sizeof(types) / sizeof(types[0]); index++) {
+-- 
+2.56.1
+

@@ -1,0 +1,948 @@
+From d7595f044fcac94c6c924e951390fce5f12e20ff Mon Sep 17 00:00:00 2001
+From: AlchemistAloha <103620968+Alchemist-Aloha@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 14:27:28 -0500
+Subject: [PATCH 1/3] feat(kshim): add a plain portrait English menu profile
+ for TB322FC
+
+Add configs/tb322fc_plain_defconfig: the TB322FC profile with native
+portrait scanout (rotation 0, camera on top, matching fastboot and the
+Linux console), the TERMINAL style and English-only text.
+
+- English-only builds embed a 17 KiB DejaVu Sans Mono subset instead of
+  the 788 KiB Noto Sans CJK font, which no longer fits the 4 MiB slot
+  with a non-STAR_CHART style.
+- Drop the Chinese half of the English auto-boot countdown.
+- English entry names and descriptions say "Linux" instead of "ArmadaOS".
+- Enlarge TERMINAL text: title 20->32, rows 16->32, status 14->24,
+  row height 36->60 design units.
+
+Hardware-tested on TB322FC boot_b (crDroid base, 7.4.0-rc5 kernel).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../boot/kshim-success-source/CMakeLists.txt  |   3 +
+ .../configs/tb322fc_plain_defconfig           |  36 +++
+ .../src/core/menu_locale.c                    |  12 +-
+ .../fonts/dejavu_sans_mono_menu-LICENSE.txt   | 187 ++++++++++++++
+ .../src/ui/fonts/dejavu_sans_mono_menu.ksf    | Bin 0 -> 17491 bytes
+ .../dejavu_sans_mono_menu.provenance.json     | 239 ++++++++++++++++++
+ .../kshim-success-source/src/ui/lvgl_port.c   |   2 +-
+ .../kshim-success-source/src/ui/menu_design.h |   2 +-
+ 8 files changed, 473 insertions(+), 8 deletions(-)
+ create mode 100644 devices/lenovo-tb323fu/boot/kshim-success-source/configs/tb322fc_plain_defconfig
+ create mode 100644 devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu-LICENSE.txt
+ create mode 100644 devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.ksf
+ create mode 100644 devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.provenance.json
+
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/CMakeLists.txt b/devices/lenovo-tb323fu/boot/kshim-success-source/CMakeLists.txt
+index b6e8d180..d6abb916 100644
+--- a/devices/lenovo-tb323fu/boot/kshim-success-source/CMakeLists.txt
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/CMakeLists.txt
+@@ -227,6 +227,9 @@ if(CONFIG_KSHIM_LVGL)
+     list(APPEND SRC_FILES src/ui/backdrop.c src/ui/font.c src/ui/lvgl_port.c src/ui/lvgl_os.c)
+     if(CONFIG_KSHIM_MENU_STYLE_STAR_CHART)
+         set(KSHIM_UI_FONT_BLOB "${CMAKE_SOURCE_DIR}/src/ui/fonts/lxgw_wenkai_menu.ksf")
++    elseif(NOT CONFIG_KSHIM_MENU_CHINESE AND NOT CONFIG_KSHIM_MENU_LANGUAGE_SWITCH)
++        # English-only menu: a small Latin monospace subset instead of the 788 KiB CJK font.
++        set(KSHIM_UI_FONT_BLOB "${CMAKE_SOURCE_DIR}/src/ui/fonts/dejavu_sans_mono_menu.ksf")
+     else()
+         set(KSHIM_UI_FONT_BLOB "${CMAKE_SOURCE_DIR}/src/ui/fonts/noto_sans_cjk_sc.ksf")
+     endif()
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/configs/tb322fc_plain_defconfig b/devices/lenovo-tb323fu/boot/kshim-success-source/configs/tb322fc_plain_defconfig
+new file mode 100644
+index 00000000..5fa29c5d
+--- /dev/null
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/configs/tb322fc_plain_defconfig
+@@ -0,0 +1,36 @@
++CONFIG_QCOM_KEYS=y
++CONFIG_QCOM_SPMI=y
++CONFIG_QCOM_KEY_DEBOUNCE_SAMPLES=2
++# CONFIG_KSHIM_QEMU_PLATFORM is not set
++CONFIG_KSHIM_FRAMEBUFFER=y
++CONFIG_KSHIM_LVGL=y
++# Native portrait scanout (camera on top), same as fastboot and the Linux console.
++CONFIG_KSHIM_UI_ROTATION_CCW=0
++CONFIG_KSHIM_MENU_ENTRY_DURATION_MS=0
++# Plenty for one native portrait row; within the 4 MiB runtime slot.
++CONFIG_KSHIM_LVGL_BUFFER_BYTES=243712
++# CONFIG_KSHIM_TOUCH is not set
++# CONFIG_KSHIM_SMP is not set
++# CONFIG_KSHIM_UEFI_TEST_MENU is not set
++# CONFIG_ENABLE_BANNER is not set
++CONFIG_DEBUG_LEVEL_NONE=y
++# CONFIG_KSHIM_DEBUG_CONSOLE is not set
++CONFIG_ASSERT_HALT=y
++CONFIG_KSHIM_MENU_STYLE_TERMINAL=y
++# CONFIG_KSHIM_MENU_LANGUAGE_SWITCH is not set
++CONFIG_KSHIM_MENU_SESSION_SETTINGS=y
++
++# CONFIG_KSHIM_MENU_CHINESE is not set
++CONFIG_KSHIM_MENU_ENTRY_DETAILS=y
++CONFIG_KSHIM_MENU_BASE_ANDROID=y
++CONFIG_KSHIM_MENU_POWER_ACTIONS=y
++CONFIG_KSHIM_MENU_ADVANCED_ACTIONS=y
++CONFIG_KSHIM_QCOM_REBOOT=y
++CONFIG_KSHIM_EDL_DISABLE_SDI=y
++# CONFIG_KSHIM_BOOT_TIMING is not set
++
++# Native settings in a provisioned internal backup; boot diagnostics stay off.
++CONFIG_KSHIM_UFS_NATIVE_IO=y
++CONFIG_KSHIM_UFS_LINK_WAKE=y
++CONFIG_KSHIM_UFS_DEVICE_WAKE=y
++CONFIG_KSHIM_UFS_SETTINGS=y
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/core/menu_locale.c b/devices/lenovo-tb323fu/boot/kshim-success-source/src/core/menu_locale.c
+index 98721c22..c5054b47 100644
+--- a/devices/lenovo-tb323fu/boot/kshim-success-source/src/core/menu_locale.c
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/src/core/menu_locale.c
+@@ -203,8 +203,8 @@ static const char *const kshim_menu_text_table[2][KSHIM_TEXT_COUNT] = {
+         [KSHIM_TEXT_DESC_BASE]      = "Start the device's original system.",
+         [KSHIM_TEXT_DESC_ANDROID]   = "Start the device's original Android system.",
+         [KSHIM_TEXT_DESC_GENERIC]   = "Start the selected system.",
+-        [KSHIM_TEXT_DESC_INTERNAL]  = "Start ArmadaOS installed on internal storage.",
+-        [KSHIM_TEXT_DESC_TF]        = "Start ArmadaOS installed on the TF card.",
++        [KSHIM_TEXT_DESC_INTERNAL]  = "Start Linux from internal storage.",
++        [KSHIM_TEXT_DESC_TF]        = "Start Linux from the TF card.",
+         [KSHIM_TEXT_DESC_DIAGNOSTIC] = "Show detailed Linux boot output to investigate startup problems.",
+         [KSHIM_TEXT_DESC_ADVANCED]  = "View supported advanced boot modes.",
+         [KSHIM_TEXT_DESC_RESTART]   = "Restart the device.",
+@@ -236,8 +236,8 @@ static const char *const kshim_menu_text_table[2][KSHIM_TEXT_COUNT] = {
+         [KSHIM_TEXT_BACK]           = "Back to main menu",
+ 
+         [KSHIM_TEXT_NAME_ANDROID]     = "Start Android",
+-        [KSHIM_TEXT_NAME_INTERNAL]    = "Start internal ArmadaOS",
+-        [KSHIM_TEXT_NAME_TF]          = "Start TF card ArmadaOS",
++        [KSHIM_TEXT_NAME_INTERNAL]    = "Linux",
++        [KSHIM_TEXT_NAME_TF]          = "Linux (TF card)",
+         [KSHIM_TEXT_NAME_DIAGNOSTIC]  = "Linux diagnostics",
+         [KSHIM_TEXT_NAME_RECOVERY_LINUX] = "Restore previous Linux",
+ 
+@@ -314,8 +314,8 @@ static const char *const kshim_menu_text_table[2][KSHIM_TEXT_COUNT] = {
+         [KSHIM_TEXT_ACTION_UNAVAILABLE] = "Unavailable",
+         [KSHIM_TEXT_DESC_BACK_PARENT] = "Return to the previous menu.",
+         [KSHIM_TEXT_SYSTEM_ANDROID] = "Android",
+-        [KSHIM_TEXT_SYSTEM_INTERNAL] = "Internal ArmadaOS",
+-        [KSHIM_TEXT_SYSTEM_TF] = "TF card ArmadaOS",
++        [KSHIM_TEXT_SYSTEM_INTERNAL] = "Linux",
++        [KSHIM_TEXT_SYSTEM_TF] = "Linux (TF card)",
+         [KSHIM_TEXT_INFO_SLOT] = "Current A/B slot",
+         [KSHIM_TEXT_SLOT_A] = "slot A",
+         [KSHIM_TEXT_SLOT_B] = "slot B",
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu-LICENSE.txt b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu-LICENSE.txt
+new file mode 100644
+index 00000000..df52c170
+--- /dev/null
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu-LICENSE.txt
+@@ -0,0 +1,187 @@
++Fonts are (c) Bitstream (see below). DejaVu changes are in public domain.
++Glyphs imported from Arev fonts are (c) Tavmjong Bah (see below)
++
++
++Bitstream Vera Fonts Copyright
++------------------------------
++
++Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is
++a trademark of Bitstream, Inc.
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of the fonts accompanying this license ("Fonts") and associated
++documentation files (the "Font Software"), to reproduce and distribute the
++Font Software, including without limitation the rights to use, copy, merge,
++publish, distribute, and/or sell copies of the Font Software, and to permit
++persons to whom the Font Software is furnished to do so, subject to the
++following conditions:
++
++The above copyright and trademark notices and this permission notice shall
++be included in all copies of one or more of the Font Software typefaces.
++
++The Font Software may be modified, altered, or added to, and in particular
++the designs of glyphs or characters in the Fonts may be modified and
++additional glyphs or characters may be added to the Fonts, only if the fonts
++are renamed to names not containing either the words "Bitstream" or the word
++"Vera".
++
++This License becomes null and void to the extent applicable to Fonts or Font
++Software that has been modified and is distributed under the "Bitstream
++Vera" names.
++
++The Font Software may be sold as part of a larger software package but no
++copy of one or more of the Font Software typefaces may be sold by itself.
++
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
++OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT,
++TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL BITSTREAM OR THE GNOME
++FOUNDATION BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING
++ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES,
++WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
++THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE
++FONT SOFTWARE.
++
++Except as contained in this notice, the names of Gnome, the Gnome
++Foundation, and Bitstream Inc., shall not be used in advertising or
++otherwise to promote the sale, use or other dealings in this Font Software
++without prior written authorization from the Gnome Foundation or Bitstream
++Inc., respectively. For further information, contact: fonts at gnome dot
++org.
++
++Arev Fonts Copyright
++------------------------------
++
++Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved.
++
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the fonts accompanying this license ("Fonts") and
++associated documentation files (the "Font Software"), to reproduce
++and distribute the modifications to the Bitstream Vera Font Software,
++including without limitation the rights to use, copy, merge, publish,
++distribute, and/or sell copies of the Font Software, and to permit
++persons to whom the Font Software is furnished to do so, subject to
++the following conditions:
++
++The above copyright and trademark notices and this permission notice
++shall be included in all copies of one or more of the Font Software
++typefaces.
++
++The Font Software may be modified, altered, or added to, and in
++particular the designs of glyphs or characters in the Fonts may be
++modified and additional glyphs or characters may be added to the
++Fonts, only if the fonts are renamed to names not containing either
++the words "Tavmjong Bah" or the word "Arev".
++
++This License becomes null and void to the extent applicable to Fonts
++or Font Software that has been modified and is distributed under the 
++"Tavmjong Bah Arev" names.
++
++The Font Software may be sold as part of a larger software package but
++no copy of one or more of the Font Software typefaces may be sold by
++itself.
++
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL
++TAVMJONG BAH BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
++
++Except as contained in this notice, the name of Tavmjong Bah shall not
++be used in advertising or otherwise to promote the sale, use or other
++dealings in this Font Software without prior written authorization
++from Tavmjong Bah. For further information, contact: tavmjong @ free
++. fr.
++
++TeX Gyre DJV Math
++-----------------
++Fonts are (c) Bitstream (see below). DejaVu changes are in public domain.
++
++Math extensions done by B. Jackowski, P. Strzelczyk and P. Pianowski
++(on behalf of TeX users groups) are in public domain.
++
++Letters imported from Euler Fraktur from AMSfonts are (c) American
++Mathematical Society (see below).
++Bitstream Vera Fonts Copyright
++Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera
++is a trademark of Bitstream, Inc.
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of the fonts accompanying this license (“Fonts”) and associated
++documentation
++files (the “Font Software”), to reproduce and distribute the Font Software,
++including without limitation the rights to use, copy, merge, publish,
++distribute,
++and/or sell copies of the Font Software, and to permit persons  to whom
++the Font Software is furnished to do so, subject to the following
++conditions:
++
++The above copyright and trademark notices and this permission notice
++shall be
++included in all copies of one or more of the Font Software typefaces.
++
++The Font Software may be modified, altered, or added to, and in particular
++the designs of glyphs or characters in the Fonts may be modified and
++additional
++glyphs or characters may be added to the Fonts, only if the fonts are
++renamed
++to names not containing either the words “Bitstream” or the word “Vera”.
++
++This License becomes null and void to the extent applicable to Fonts or
++Font Software
++that has been modified and is distributed under the “Bitstream Vera”
++names.
++
++The Font Software may be sold as part of a larger software package but
++no copy
++of one or more of the Font Software typefaces may be sold by itself.
++
++THE FONT SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS
++OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT,
++TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL BITSTREAM OR THE GNOME
++FOUNDATION
++BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL,
++SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN
++ACTION
++OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR
++INABILITY TO USE
++THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
++Except as contained in this notice, the names of GNOME, the GNOME
++Foundation,
++and Bitstream Inc., shall not be used in advertising or otherwise to promote
++the sale, use or other dealings in this Font Software without prior written
++authorization from the GNOME Foundation or Bitstream Inc., respectively.
++For further information, contact: fonts at gnome dot org.
++
++AMSFonts (v. 2.2) copyright
++
++The PostScript Type 1 implementation of the AMSFonts produced by and
++previously distributed by Blue Sky Research and Y&Y, Inc. are now freely
++available for general use. This has been accomplished through the
++cooperation
++of a consortium of scientific publishers with Blue Sky Research and Y&Y.
++Members of this consortium include:
++
++Elsevier Science IBM Corporation Society for Industrial and Applied
++Mathematics (SIAM) Springer-Verlag American Mathematical Society (AMS)
++
++In order to assure the authenticity of these fonts, copyright will be
++held by
++the American Mathematical Society. This is not meant to restrict in any way
++the legitimate use of the fonts, such as (but not limited to) electronic
++distribution of documents containing these fonts, inclusion of these fonts
++into other public domain or commercial font collections or computer
++applications, use of the outline data to create derivative fonts and/or
++faces, etc. However, the AMS does require that the AMS copyright notice be
++removed from any derivative versions of the fonts which have been altered in
++any way. In addition, to ensure the fidelity of TeX documents using Computer
++Modern fonts, Professor Donald Knuth, creator of the Computer Modern faces,
++has requested that any alterations which yield different font metrics be
++given a different name.
++
++$Id$
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.ksf b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.ksf
+new file mode 100644
+index 0000000000000000000000000000000000000000..eb01151e3a5b79210d144f4cf8facb537a9a2896
+GIT binary patch
+literal 17491
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.provenance.json b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.provenance.json
+new file mode 100644
+index 00000000..99be63eb
+--- /dev/null
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/fonts/dejavu_sans_mono_menu.provenance.json
+@@ -0,0 +1,239 @@
++{
++  "source": "ttf-dejavu 2.37 (Arch) DejaVuSansMono.ttf",
++  "source_sha256": "b5babc084554ebdd142fe099d8b7c573ff161738bca913723d3e84f5c3df1c78",
++  "license": "Bitstream Vera / DejaVu license (dejavu_sans_mono_menu-LICENSE.txt)",
++  "coverage": "menu preset: ASCII, Latin-1, Latin Extended-A, general punctuation, CJK punctuation, full-width Latin/punctuation, plus the characters of /tmp/claude-1000/-mnt-nvme-ssd-2t-y700-kernel-elden-7-4-linux/340b34ba-a9f6-471e-952c-5fbd695a878e/scratchpad/menu-en.txt",
++  "coverage_mode": "menu",
++  "glyphs": 402,
++  "raw_bytes": 26692,
++  "compressed_bytes": 17475,
++  "blob_sha256": "5ee9ba925c56a1ef3bb75df2232b95a191f97e1714d34756219ea31e5e26b614",
++  "generator": "tools/gen_ui_font.py",
++  "requested_codepoints": 596,
++  "missing_codepoints": [
++    "0x200B",
++    "0x200C",
++    "0x200D",
++    "0x200E",
++    "0x200F",
++    "0x2024",
++    "0x2025",
++    "0x2027",
++    "0x2028",
++    "0x2029",
++    "0x202A",
++    "0x202B",
++    "0x202C",
++    "0x202D",
++    "0x202E",
++    "0x2038",
++    "0x203B",
++    "0x2040",
++    "0x2041",
++    "0x2042",
++    "0x2043",
++    "0x2044",
++    "0x204A",
++    "0x204C",
++    "0x204D",
++    "0x204E",
++    "0x204F",
++    "0x2050",
++    "0x2051",
++    "0x2052",
++    "0x2053",
++    "0x2054",
++    "0x2055",
++    "0x2056",
++    "0x2057",
++    "0x2058",
++    "0x2059",
++    "0x205A",
++    "0x205B",
++    "0x205C",
++    "0x205D",
++    "0x205E",
++    "0x2060",
++    "0x2061",
++    "0x2062",
++    "0x2063",
++    "0x2064",
++    "0x2065",
++    "0x2066",
++    "0x2067",
++    "0x2068",
++    "0x2069",
++    "0x206A",
++    "0x206B",
++    "0x206C",
++    "0x206D",
++    "0x206E",
++    "0x206F",
++    "0x3000",
++    "0x3001",
++    "0x3002",
++    "0x3003",
++    "0x3004",
++    "0x3005",
++    "0x3006",
++    "0x3007",
++    "0x3008",
++    "0x3009",
++    "0x300A",
++    "0x300B",
++    "0x300C",
++    "0x300D",
++    "0x300E",
++    "0x300F",
++    "0x3010",
++    "0x3011",
++    "0x3012",
++    "0x3013",
++    "0x3014",
++    "0x3015",
++    "0x3016",
++    "0x3017",
++    "0x3018",
++    "0x3019",
++    "0x301A",
++    "0x301B",
++    "0x301C",
++    "0x301D",
++    "0x301E",
++    "0x301F",
++    "0x3020",
++    "0x3021",
++    "0x3022",
++    "0x3023",
++    "0x3024",
++    "0x3025",
++    "0x3026",
++    "0x3027",
++    "0x3028",
++    "0x3029",
++    "0x302A",
++    "0x302B",
++    "0x302C",
++    "0x302D",
++    "0x302E",
++    "0x302F",
++    "0x3030",
++    "0x3031",
++    "0x3032",
++    "0x3033",
++    "0x3034",
++    "0x3035",
++    "0x3036",
++    "0x3037",
++    "0x3038",
++    "0x3039",
++    "0x303A",
++    "0x303B",
++    "0x303C",
++    "0x303D",
++    "0x303E",
++    "0x303F",
++    "0xFF00",
++    "0xFF01",
++    "0xFF02",
++    "0xFF03",
++    "0xFF04",
++    "0xFF05",
++    "0xFF06",
++    "0xFF07",
++    "0xFF08",
++    "0xFF09",
++    "0xFF0A",
++    "0xFF0B",
++    "0xFF0C",
++    "0xFF0D",
++    "0xFF0E",
++    "0xFF0F",
++    "0xFF10",
++    "0xFF11",
++    "0xFF12",
++    "0xFF13",
++    "0xFF14",
++    "0xFF15",
++    "0xFF16",
++    "0xFF17",
++    "0xFF18",
++    "0xFF19",
++    "0xFF1A",
++    "0xFF1B",
++    "0xFF1C",
++    "0xFF1D",
++    "0xFF1E",
++    "0xFF1F",
++    "0xFF20",
++    "0xFF21",
++    "0xFF22",
++    "0xFF23",
++    "0xFF24",
++    "0xFF25",
++    "0xFF26",
++    "0xFF27",
++    "0xFF28",
++    "0xFF29",
++    "0xFF2A",
++    "0xFF2B",
++    "0xFF2C",
++    "0xFF2D",
++    "0xFF2E",
++    "0xFF2F",
++    "0xFF30",
++    "0xFF31",
++    "0xFF32",
++    "0xFF33",
++    "0xFF34",
++    "0xFF35",
++    "0xFF36",
++    "0xFF37",
++    "0xFF38",
++    "0xFF39",
++    "0xFF3A",
++    "0xFF3B",
++    "0xFF3C",
++    "0xFF3D",
++    "0xFF3E",
++    "0xFF3F",
++    "0xFF40",
++    "0xFF41",
++    "0xFF42",
++    "0xFF43",
++    "0xFF44",
++    "0xFF45",
++    "0xFF46",
++    "0xFF47",
++    "0xFF48",
++    "0xFF49",
++    "0xFF4A",
++    "0xFF4B",
++    "0xFF4C",
++    "0xFF4D",
++    "0xFF4E",
++    "0xFF4F",
++    "0xFF50",
++    "0xFF51",
++    "0xFF52",
++    "0xFF53",
++    "0xFF54",
++    "0xFF55",
++    "0xFF56",
++    "0xFF57",
++    "0xFF58",
++    "0xFF59",
++    "0xFF5A",
++    "0xFF5B",
++    "0xFF5C",
++    "0xFF5D",
++    "0xFF5E",
++    "0xFF5F",
++    "0xFF60",
++    "0xFF61",
++    "0xFF62",
++    "0xFF63",
++    "0xFF64"
++  ],
++  "required_characters": 9
++}
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/lvgl_port.c b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/lvgl_port.c
+index 2157ac13..f7618c54 100644
+--- a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/lvgl_port.c
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/lvgl_port.c
+@@ -774,7 +774,7 @@ void kshim_lvgl_frame(kshim_lvgl_t *Context, uint32_t ElapsedMs)
+ #if defined(CONFIG_KSHIM_MENU_CHINESE) && CONFIG_KSHIM_MENU_CHINESE
+         (void)snprintf(countdown, sizeof(countdown), "自动启动倒计时 %u 秒", seconds);
+ #else
+-        (void)snprintf(countdown, sizeof(countdown), "Auto boot in %u s / 自动启动倒计时 %u 秒", seconds, seconds);
++        (void)snprintf(countdown, sizeof(countdown), "Auto boot in %u s", seconds);
+ #endif
+       }
+ #endif
+diff --git a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/menu_design.h b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/menu_design.h
+index 7e1b79d5..f2e7fa1d 100644
+--- a/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/menu_design.h
++++ b/devices/lenovo-tb323fu/boot/kshim-success-source/src/ui/menu_design.h
+@@ -43,7 +43,7 @@ static const kshim_menu_design_t mMenuDesign = {"CLASSIC", "Boot Manager", "Boot
+ #elif defined(CONFIG_KSHIM_MENU_STYLE_CARDS) && CONFIG_KSHIM_MENU_STYLE_CARDS
+ static const kshim_menu_design_t mMenuDesign = {"CARDS", "Choose a boot image", "Boot", 1U, KSHIM_DESIGN_CARDS, KSHIM_LAYOUT_GRID, KSHIM_MARK_CHECK, 1000U, 28U, 28U, 18U, 13U, 56U, 136U, 180U, 16U, 0U, 12U, 8U, 180U, 44U, 2U, 32U, 0U, 0U, 6U, 2U, 0U, 254U, 520U, 840U, 0U};
+ #elif defined(CONFIG_KSHIM_MENU_STYLE_TERMINAL) && CONFIG_KSHIM_MENU_STYLE_TERMINAL
+-static const kshim_menu_design_t mMenuDesign = {"TERMINAL", "KSHIMC / BOOT SELECTOR", "[ Boot ]", 1U, KSHIM_DESIGN_TERMINAL, KSHIM_LAYOUT_LIST, KSHIM_MARK_CURSOR, 880U, 20U, 20U, 16U, 14U, 36U, 144U, 180U, 0U, 0U, 0U, 0U, 176U, 36U, 0U, 0U, 3U, 0U, 0U, 0U, 0U, 256U, 560U, 900U, 0U};
++static const kshim_menu_design_t mMenuDesign = {"TERMINAL", "KSHIMC / BOOT SELECTOR", "[ Boot ]", 1U, KSHIM_DESIGN_TERMINAL, KSHIM_LAYOUT_LIST, KSHIM_MARK_CURSOR, 880U, 20U, 32U, 32U, 24U, 60U, 144U, 180U, 0U, 0U, 0U, 0U, 176U, 36U, 0U, 0U, 3U, 0U, 0U, 0U, 0U, 256U, 560U, 900U, 0U};
+ #elif defined(CONFIG_KSHIM_MENU_STYLE_MINIMAL) && CONFIG_KSHIM_MENU_STYLE_MINIMAL
+ static const kshim_menu_design_t mMenuDesign = {"MINIMAL", "Start here", "Boot", 1U, KSHIM_DESIGN_MINIMAL, KSHIM_LAYOUT_LIST, KSHIM_MARK_DOT, 560U, 20U, 34U, 20U, 13U, 56U, 144U, 180U, 4U, 0U, 0U, 0U, 132U, 40U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 254U, 560U, 900U, 0U};
+ #elif defined(CONFIG_KSHIM_MENU_STYLE_HIGH_CONTRAST) && CONFIG_KSHIM_MENU_STYLE_HIGH_CONTRAST
+-- 
+2.56.1
+
