@@ -18,16 +18,8 @@ import sys
 import uuid
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-Y700 = HERE.parents[1]  # ~/y700
-DEFAULTS = {
-    "packer": HERE / "packer/MultiBootKernelPatcher",
-    "repacker": Y700 / "kernel/kshim-disk/packages/kshim-tools/vendor/repack_boot_v4.py",
-    "avbtool": Y700 / "kshim/crdroid/plain-74r1/avbtool.py",
-    "signer": Y700 / "kshim/crdroid/plain-74r1/sign-kshim-boot.py",
-    "key": Y700 / "kshim/keys/testkey_rsa4096.pem",
-    "stock_boot": Y700 / "kshim/crdroid/stockref/boot.img",
-}
+# All paths are required; kshimc/build-kshimc-image.sh passes them.
+TOOLS = ["packer", "repacker", "avbtool", "signer", "key", "stock_boot"]
 
 
 def disk_entry(boot_uuid, root_uuid, diagnostic=False):
@@ -62,8 +54,8 @@ def main():
     ap.add_argument("--android-name", default="Android")
     ap.add_argument("--linux-name", default="Linux")
     ap.add_argument("--timeout-ms", type=int, default=8000)
-    for name, value in DEFAULTS.items():
-        ap.add_argument("--" + name.replace("_", "-"), type=Path, default=value)
+    for name in TOOLS:
+        ap.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     a = ap.parse_args()
 
     runtime = a.runtime.read_bytes()

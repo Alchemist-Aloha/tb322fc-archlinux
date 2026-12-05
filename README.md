@@ -1,4 +1,4 @@
-# tb322fc-linux
+# tb322fc-archlinux
 
 Arch Linux next to Android on the **Lenovo Legion Y700 Gen 4** (TB322FC, Snapdragon 8 Elite SM8750 "elden", 12 GB), booted through a **kShimC** menu from the stock, still-locked-format ABL.
 
@@ -34,6 +34,9 @@ Kernel updates only rewrite `ARMADA_BOOT` (`armada-boot-install`), so no reflash
 | `docs/KERNEL.md` | Kernel build, RAM-boot test, install, test checklist |
 | `docs/COMPONENTS.md` | Hardware status (display/VRR, touch, audio, sensors, cameras, NPU …) and userspace stack |
 | `docs/RESEARCH-LOG.md` | Dated log of everything tried, including failures |
+| `rootfs/build-rootfs.sh` | Builds a minimal Arch Linux ARM rootfs image (ext4 + sparse) with your kernel modules and a first-boot kit |
+| `kshimc/build-kshimc-image.sh` | Builds the matching kShimC disk-boot `boot.img` (and a bare-kernel image for the first RAM boot) |
+| `kshimc/make-keys.sh` | Creates the shared key directory: manifest key, kShimC key header, UUIDs, AOSP AVB test key + avbtool |
 | `kshimc/patches/` | 3 patches on ArmadaOS-Freedom `06d4485c`: plain portrait English menu for TB322FC, DiskLinux entries in the packer, disk boot without the settings store |
 | `kshimc/build-runtime.sh` | Builds the 4 MiB `kShimC.bin` runtime in an `ubuntu:24.04` container |
 | `kshimc/build-boot-image.py` | Packs stock kernel + runtime + `ARMDSK1` disk descriptor into the stock `boot.img` and signs it |
@@ -47,32 +50,45 @@ Kernel updates only rewrite `ARMADA_BOOT` (`armada-boot-install`), so no reflash
 
 Not included: firmware, vendor images, keys, boot images, Android partition backups. Pull firmware from your own device.
 
-## Install outline
+## Install
 
-The steps the author followed; read `docs/BOOT.md` and `docs/RESEARCH-LOG.md` §29 and §32 first.
+Read `docs/BOOT.md` and `docs/RESEARCH-LOG.md` §29 and §32 first. You need: an unlocked bootloader, backups of every partition, an empty GPT partition named **`rootfs`** on UFS LUN 0 (this repo does not repartition; the author's is `sda17`), the unused 256 MiB `rawdump` partition (`sda14`), and a full dump of your Android `boot` partition (`stock-boot.img`).
 
-1. **Partitions.** Arch rootfs on a GPT partition named `rootfs` (see the log for how the space was made). Back up every partition.
-2. **Keys** (keep them safe; losing the private key means rebuilding kShimC):
+**PC** (on Arch: `docker cmake ninja gcc python openssl curl cpio gnupg libarchive e2fsprogs android-tools qemu-user-static qemu-user-static-binfmt`):
+
+```sh
+# 0. Kernel: build tb322fc-linux-kernel per docs/KERNEL.md, including
+#    make ... INSTALL_MOD_PATH=$PWD/stage INSTALL_MOD_STRIP=1 modules_install
+# 1. Shared keys and UUIDs (created once; keep this directory safe and private)
+kshimc/make-keys.sh ~/tb322fc-keys
+# 2. kShimC boot image + first-boot kernel image
+kshimc/build-kshimc-image.sh --stock-boot stock-boot.img --keys ~/tb322fc-keys \
+    --kernel build/arch/arm64/boot/Image --out out-kshimc
+# 3. Rootfs (root needed for loop mount and systemd-nspawn)
+sudo rootfs/build-rootfs.sh --keys ~/tb322fc-keys --kernel build/arch/arm64/boot/Image \
+    --dtb build/arch/arm64/boot/dts/qcom/sm8750-lenovo-elden.dtb \
+    --modules stage/lib/modules/<release> [--firmware <your firmware tree>] --out out-rootfs
+```
+
+The kernel embeds its own initramfs (`CONFIG_INITRAMFS_SOURCE`: BusyBox, `kernel/initramfs-init` as `/init`, early DSP/audio firmware), its DTB and a forced command line; see `docs/KERNEL.md`. The author's initramfs cpio contains device firmware and is not published.
+
+The rootfs is Arch Linux ARM's aarch64 base without its kernel, plus NetworkManager, OpenSSH and sudo. Device firmware (GPU zap, Wi-Fi, Bluetooth, DSP) is not redistributable: extract it from your own Android partitions and pass it with `--firmware` (layout of `/usr/lib/firmware`; see `docs/COMPONENTS.md` and h0cheung's `firmware.json` for the file list).
+
+**Tablet, in fastboot:**
+
+1. Write the rootfs: `fastboot flash rootfs out-rootfs/rootfs.simg` (or `dd` `rootfs.img` from a recovery shell). It grows to the partition size on first boot.
+2. First boot without touching any boot partition: `fastboot boot out-kshimc/linux-ramboot.img`. Log in as `alarm` / `alarm` (you are asked for a new password; `root` / `root` likewise).
+3. One-time disk-boot setup on the tablet:
    ```sh
-   openssl ecparam -name prime256v1 -genkey -noout -out armada-boot-p256.pem
-   openssl ec -in armada-boot-p256.pem -pubout -out armada-boot-p256.pub
-   { echo '#pragma once'; echo '#include <stdint.h>'
-     echo 'static const uint8_t armada_disk_boot_key[65] = {'
-     openssl ec -in armada-boot-p256.pem -pubout -outform DER 2>/dev/null | tail -c 65 | xxd -i
-     echo '};'; } > armada_disk_boot_key.h
+   cd /root/y700-boot-setup          # as root: sudo -i
+   ./armada-boot-prep                # dry run: shows every change
+   ./armada-boot-prep --apply        # rawdump → ARMADA_BOOT, fstab, scripts, key, timer
+   armada-boot-install /root/y700-boot-setup/Image
    ```
-   Boot images are signed with the public AOSP AVB test key (`testkey_rsa4096.pem` from AOSP `external/avb`).
-3. **kShimC runtime.** Check out ArmadaOS-Freedom at `06d4485c`, `git am kshimc/patches/*.patch`, then build in Docker:
-   ```sh
-   docker run --rm -e HOST_UID=$(id -u) \
-     -v $PWD/armadaos-freedom/devices/lenovo-tb323fu/boot/kshim-success-source:/src \
-     -v $PWD/keys:/keys:ro -v $PWD/kshimc/build-runtime.sh:/build.sh:ro ubuntu:24.04 bash /build.sh
-   ```
-   The packer (`MultiBootKernelPatcher`) is built from `packages/kshim-tools/vendor/packer` of the same checkout.
-4. **Boot image.** Pick UUIDs (`uuidgen` for ARMADA_BOOT, the rootfs ext4 UUID), then run `kshimc/build-boot-image.py --runtime kShimC.bin --boot-uuid … --root-uuid …` with `--stock-boot`, `--key`, `--packer`, … pointed at your files (`--help` lists them).
-5. **Test, then flash.** `kshimc/test-boot.sh boot.img <sha256>` RAM-boots it. Only after the menu and both entries work, `fastboot flash boot_<slot> boot.img`. Unsigned images boot with `fastboot boot` but a flashed one gets its slot marked unbootable.
-6. **Tablet, one time.** Copy `kshimc/tablet/` to the tablet with `armada-boot.env` (from the `.example`), the private key, the board DTB and a 512-byte empty cpio, then `sudo ./armada-boot-prep` (dry run) and `sudo ./armada-boot-prep --apply`. It refuses anything but the 256 MiB `rawdump` partition.
-7. **Kernels.** Build per `docs/KERNEL.md`, then `sudo armada-boot-install Image`. The previous kernel is kept as `recovery`; boot counting falls back to the other slot after 7 failed boots.
+4. Back in fastboot: `kshimc/test-boot.sh out-kshimc/boot.img <sha256>` RAM-boots the menu. Check that both **Android** and **Linux** entries boot.
+5. Only then flash it: `fastboot flash boot_<current slot> out-kshimc/boot.img`. Unsigned images boot with `fastboot boot`, but a flashed one gets its slot marked unbootable; this one is signed.
+
+Later kernels: `sudo armada-boot-install Image` on the tablet (modules into `/usr/lib/modules/<release>`), reboot. The previous kernel is kept as `recovery`; after 7 failed boots ABL switches to the other slot. Keep Android OTA off: it overwrites the inactive slot.
 
 ## License
 
