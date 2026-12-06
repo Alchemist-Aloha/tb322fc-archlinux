@@ -1,19 +1,25 @@
 # Modules and headers of the TB322FC kernel, built from source (same commit and config as kernel/build-kernel.sh).
 # The kernel Image is not packaged: its built-in initramfs carries proprietary device firmware, so it is built
 # locally (kernel/build-kernel.sh) and installed with armada-boot-install. Keep _commit equal to kernel/kernel.env.
+# Also builds h0cheung's out-of-tree als-bridge module (GPL-2.0, fetched by pinned commit) for the als-bridge daemon.
 pkgbase=linux-y700
 pkgname=(linux-y700 linux-y700-headers)
 _commit=02f6249cdc99c59e00af36ca60ae3e80069776af
+_h0=5e7bc50457328b688964e76c0aa2327bd1dfcf7c
+_h0url=https://raw.githubusercontent.com/h0cheung/tb322fc-linux/$_h0/packages/als-bridge
 _kver=7.4.0-rc5-elden
 pkgver=7.4rc5.r02f6249c
-pkgrel=1
+pkgrel=2
 arch=(aarch64)
 url=https://github.com/Alchemist-Aloha/tb322fc-linux-kernel
 license=(GPL-2.0-only)
 makedepends=(bc clang cpio flex bison lld llvm perl python tar xz zstd libelf pahole)
 options=(!strip !debug !lto)
-source=("linux-$_commit.tar.gz::$url/archive/$_commit.tar.gz" config)
-sha256sums=(SKIP SKIP)
+source=("linux-$_commit.tar.gz::$url/archive/$_commit.tar.gz" config
+        "als-bridge.c::$_h0url/als-bridge.c" "als-bridge.Kbuild::$_h0url/Makefile")
+sha256sums=(SKIP SKIP
+            b4447e9c5abd53ac5edae6f0b09b619b3f8c7fa41e4632a271be5a89d13da65a
+            604c62fd7626cb76a1ad186ec0c3bf7c0808870f997306ceaa49fbed5658a067)
 _make() { make -C "$srcdir/tb322fc-linux-kernel-$_commit" ARCH=arm64 LLVM=1 LOCALVERSION= "$@"; }
 
 prepare() {
@@ -23,16 +29,22 @@ prepare() {
   scripts/config --set-str INITRAMFS_SOURCE "" --set-str EXTRA_FIRMWARE ""
   _make olddefconfig
   [[ $(_make -s kernelrelease) == "$_kver" ]]
+  mkdir -p ../als-bridge
+  cp ../als-bridge.c ../als-bridge/
+  cp ../als-bridge.Kbuild ../als-bridge/Makefile
 }
 
 build() {
   _make -j"$(nproc)" vmlinux modules   # modpost checks the modules against vmlinux
+  _make M="$srcdir/als-bridge" modules
 }
 
 package_linux-y700() {
   pkgdesc='Kernel modules for the Lenovo Legion Y700 Gen 4 (kernel Image built locally, see kernel/build-kernel.sh)'
   depends=(kmod)
   _make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+  _make M="$srcdir/als-bridge" INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_DIR=updates INSTALL_MOD_STRIP=1 \
+    DEPMOD=/doesnt/exist modules_install
   rm -f "$pkgdir/usr/lib/modules/$_kver"/{build,source}
 }
 
