@@ -20,7 +20,7 @@ TARBALL_URL=http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
 ALARM_KEY=68B3537F39A313B3E574D06777193F152BDBE6A6   # Arch Linux ARM Build System
 REPO_URL=https://github.com/Alchemist-Aloha/tb322fc-archlinux/releases/download/repository
 keys= kernel= dtb= firmware= extra= state= desktop=tablet-m3 size=12G out=$PWD/out-rootfs
-usage() { sed -n '2,16p' "$0"; exit 1; }
+usage() { sed -n '2,15p' "$0"; exit 1; }
 while (( $# )); do
     case $1 in
         --keys) keys=$(readlink -f "$2"); shift 2 ;;
