@@ -49,6 +49,7 @@ A prebuilt Image in a release of the kernel fork was considered and rejected for
 | Accounts | `alarm` / `alarm` (wheel, sudo), not expired; `root` locked |
 | Firmware | `out-firmware/lib/firmware` → `/usr/lib/firmware` (Iris video and the sound card are modules and load it from here); `hexagonrpc/` → `/var/lib/hexagonrpc` (0700), `--sensor-state` → `sensors/state`; `hexagonrpc/dsp/cdsp` → `/usr/share/qcom/y700/dsp/cdsp` (fastrpc-y700) |
 | Disk boot | Pre-applied: `armada-boot-install` (+ `/usr/local/lib/y700-boot`), manifest key in `/etc/y700-boot`, ARMADA_BOOT in fstab (`nofail`), `y700-slot-mark-good.timer` enabled. `/root/y700-boot-setup` keeps `armada-boot-prep` and the Image for a device without ARMADA_BOOT |
+| Swap | zram: `zram-generator`, `zram-size = ram / 2`, zstd (no swap partition or file) |
 | Network | NetworkManager (ALARM's), OpenSSH, `y700-usb-net` (USB-C gadget network) |
 
 ## kShimC

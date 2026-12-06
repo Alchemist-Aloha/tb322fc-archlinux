@@ -108,7 +108,7 @@ cat >> /etc/pacman.conf <<EOF
 SigLevel = Optional TrustAll
 Server = $repo_url
 EOF
-"${P[@]}" -Syu networkmanager openssh sudo dtc python zstd bluez bluez-utils \
+"${P[@]}" -Syu networkmanager openssh sudo dtc python zstd bluez bluez-utils zram-generator \
     linux-y700 hexagonrpc-y700 iio-sensor-proxy-y700 tb322fc-sensors als-bridge fastrpc-y700 y700-audio \
     y700-upower-charge-limit y700-usb-net y700-power-key qcom-va-driver \
     mesa-y700-gen4 vulkan-freedreno-y700-gen4 vulkan-mesa-implicit-layers-y700-gen4
@@ -120,6 +120,8 @@ systemctl enable NetworkManager.service sshd.service bluetooth.service \
     hexagonrpcd-sensors.service als-bridge.service tb322fc-gyro-bridge.service tb322fc-hall-lid.service \
     y700-power-key.service
 echo y700 > /etc/hostname
+# Compressed swap in RAM (zram is built into the kernel, zstd is its default); set up at boot by zram-generator.
+printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 usermod -aG wheel,video alarm   # not input: that group may write /dev/uinput
 echo alarm:alarm | chpasswd   # ALARM's default, not expired
