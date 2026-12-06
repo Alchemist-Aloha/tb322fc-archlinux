@@ -2,7 +2,7 @@
 # "headphone and DisplayPort audio" commit; on older kernels those devices stay hidden.
 pkgname=y700-audio
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc='Y700 Gen4 AudioReach topology and ALSA UCM profile'
 arch=(any)
 url=https://github.com/Alchemist-Aloha/tb322fc-linux-kernel
@@ -12,7 +12,7 @@ makedepends=(alsa-utils)
 source=(Lenovo-Y700-Gen4.m4 Lenovo-Y700-Gen4.conf HiFi.conf ucm.conf)
 sha256sums=(f481cab2fa6f367881ab47a28fad8f93ba40c32343753162df93f734da75e19e
             f6f3e688f6d643d09b3c61d408145d99eaff9a032b3499f574814caa70a3279a
-            a712848882bcae44bc9a2efd10bb562e307a6de6c7e8a5bed23a03f80d3ba18d
+            77843aa7696b550ae65207c2a804f2ae08aa043bc065801da98c5e7612ceaf85
             9f12623f2d7a47952ceb886aba328ad12283b8f1c378073050a7bc88eabeebcc)
 
 build() {

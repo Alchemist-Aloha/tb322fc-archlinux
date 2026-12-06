@@ -7,3 +7,7 @@ if f then
     f:close()
     dofile(m3_module)
 end
+
+-- TB322FC panel: tablet-m3 is laid out for scale 8/3 (3040x1904 landscape -> 1140x714 logical); 120 Hz with VRR.
+hl.monitor({ output = "DSI-1", mode = "1904x3040@120", position = "0x0", scale = "2.666667", transform = 1 })
+hl.config({ misc = { vrr = 1 } })

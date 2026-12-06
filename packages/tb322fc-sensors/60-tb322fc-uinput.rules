@@ -1,0 +1,2 @@
+# The gyro and Hall bridges run as DynamicUser with SupplementaryGroups=input and create uinput devices.
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"

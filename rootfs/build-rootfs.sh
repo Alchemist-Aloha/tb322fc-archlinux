@@ -116,7 +116,7 @@ systemctl enable NetworkManager.service sshd.service bluetooth.service \
     hexagonrpcd-sensors.service als-bridge.service tb322fc-gyro-bridge.service tb322fc-hall-lid.service
 echo y700 > /etc/hostname
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
-usermod -aG wheel,video,input alarm
+usermod -aG wheel,video alarm   # not input: that group may write /dev/uinput
 echo alarm:alarm | chpasswd   # ALARM's default, not expired
 passwd -l root >/dev/null
 # Mounted by the kernel's initramfs; the fstab line lets systemd grow it to the partition size.

@@ -10,7 +10,10 @@ out=$(readlink -m "${1:?usage: collect-sensor-state.sh <out-dir>}")
 dev=/dev/disk/by-partlabel/persist
 [[ $EUID == 0 ]] || { echo "run as root"; exit 1; }
 [[ -b $dev ]] || { echo "no persist partition ($dev)"; exit 1; }
-mkdir -p "$out"
-debugfs -R "rdump /sensors/registry $out" "$dev" 2>/dev/null   # debugfs opens read-only unless -w
-[[ -n $(ls -A "$out/registry" 2>/dev/null) ]] || { echo "nothing in persist:/sensors/registry"; exit 1; }
+[[ ! -e $out ]] || { echo "$out exists"; exit 1; }
+t=$(mktemp -d)
+debugfs -R "rdump /sensors/registry $t" "$dev" 2>/dev/null   # debugfs opens read-only unless -w
+# hexagonrpcd's sensors/state is the registry directory itself (sns_reg_version, registry/...)
+[[ -f $t/registry/sns_reg_version ]] || { rm -rf "$t"; echo "no sns_reg_version in persist:/sensors/registry"; exit 1; }
+mv "$t/registry" "$out"; rmdir "$t"
 echo "sensor state: $(find "$out" -type f | wc -l) files in $out"

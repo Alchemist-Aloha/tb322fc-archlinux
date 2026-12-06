@@ -4,7 +4,7 @@
 pkgname=tablet-m3
 _commit=df6e42bd6086b4cc3738c65d3e4eaf9ae670935f
 pkgver=r.df6e42b
-pkgrel=1
+pkgrel=2
 pkgdesc="Touch-first Material 3 tablet shell for Hyprland and Quickshell"
 arch=(aarch64)
 url=https://github.com/Alchemist-Aloha/tablet-m3
@@ -15,7 +15,7 @@ makedepends=(git hyprland hyprland-protocols)
 optdepends=('iio-sensor-proxy-y700: automatic screen rotation'
             'konsole: touch-friendly terminal')
 source=("tablet-m3::git+$url.git#commit=$_commit" hyprland-tablet-m3.lua)
-sha256sums=(SKIP 'b1eb9903a04ad65590a5c9ab0f8101807ef33bb04fe672c7f85df9508dc43b45')
+sha256sums=(SKIP '72f80e5f7591e3371eee068a764a6f92956b6f48c3ee15e5f87682f74ce14126')
 
 build() {
   cd tablet-m3/hypr
