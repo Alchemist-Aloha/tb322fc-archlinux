@@ -68,15 +68,16 @@ trap 'umount -R "$M" 2>/dev/null; rmdir "$M"; rm -rf "$G"' EXIT
 mount -o loop "$I" "$M"
 bsdtar -xpf "$T" -C "$M"
 
-# 3. Firmware, hexagonrpcd data and the first-boot kit.
+# 3. Firmware, hexagonrpcd data and the first-boot kit (root-owned: the source trees belong to the invoking user,
+#    whose uid is usually alarm's 1000 in the image).
 mkdir -p "$M/usr/lib/firmware"
-cp -a "$firmware/lib/firmware/." "$M/usr/lib/firmware/"
-[[ -z $extra ]] || cp -a "$extra/." "$M/usr/lib/firmware/"
+cp -a --no-preserve=ownership "$firmware/lib/firmware/." "$M/usr/lib/firmware/"
+[[ -z $extra ]] || cp -a --no-preserve=ownership "$extra/." "$M/usr/lib/firmware/"
 install -d -m 700 "$M/var/lib/hexagonrpc"
-cp -a "$firmware/hexagonrpc/." "$M/var/lib/hexagonrpc/"
-[[ -z $state ]] || { mkdir -p "$M/var/lib/hexagonrpc/sensors/state"; cp -a "$state/." "$M/var/lib/hexagonrpc/sensors/state/"; }
+cp -a --no-preserve=ownership "$firmware/hexagonrpc/." "$M/var/lib/hexagonrpc/"
+[[ -z $state ]] || { mkdir -p "$M/var/lib/hexagonrpc/sensors/state"; cp -a --no-preserve=ownership "$state/." "$M/var/lib/hexagonrpc/sensors/state/"; }
 mkdir -p "$M/usr/share/qcom/y700/dsp"   # fastrpc-y700: the CDSP side of libcdsprpc
-cp -a "$firmware/hexagonrpc/dsp/cdsp" "$M/usr/share/qcom/y700/dsp/"
+cp -a --no-preserve=ownership "$firmware/hexagonrpc/dsp/cdsp" "$M/usr/share/qcom/y700/dsp/"
 K=$M/root/y700-boot-setup
 install -d -m 700 "$K"
 install -m 755 "$here"/../kshimc/tablet/{armada-boot-install,armada-boot-prep,y700-slot-mark} "$K/"
