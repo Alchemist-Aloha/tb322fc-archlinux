@@ -151,7 +151,7 @@ systemctl enable y700-slot-mark-good.timer
 . "$k/armada-boot.env"
 echo "UUID=$BOOT_UUID /boot/armada ext4 ro,noatime,nofail 0 0" >> /etc/fstab
 if [[ $desktop == tablet-m3 ]]; then
-    "${P[@]}" -S tablet-m3 sddm qt6-virtualkeyboard plasma-desktop plasma-keyboard konsole dolphin kscreen plasma-nm \
+    "${P[@]}" -S tablet-m3 sddm qt6-virtualkeyboard plasma-desktop plasma-keyboard foot konsole dolphin kscreen plasma-nm \
         plasma-pa powerdevil bluedevil xdg-desktop-portal-kde xdg-desktop-portal-hyprland pipewire-pulse noto-fonts
     # alarm exists before tablet-m3 put its defaults in /etc/skel (hyprland.lua, the shell, its runtime)
     cp -an /etc/skel/. /home/alarm/
