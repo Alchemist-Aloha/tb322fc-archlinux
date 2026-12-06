@@ -2,8 +2,8 @@
 # The shell lives in /usr/share/tablet-m3; new users get ~/.config/quickshell/tablet-m3 and the native helpers
 # (~/.local/share/tablet-m3/runtime) as links, plus a default ~/.config/hypr/hyprland.lua that loads it.
 pkgname=tablet-m3
-_commit=9481088bbb0b8e27084adb3db902fd11ad570fbe
-pkgver=r15.9481088
+_commit=69558b0a5ebb9ba91ce6f12c6420fb96f9ab9274
+pkgver=r16.69558b0
 pkgrel=1
 epoch=1   # the earlier r.<hash> versions do not sort by commit
 pkgdesc="Touch-first Material 3 tablet shell for Hyprland and Quickshell"
