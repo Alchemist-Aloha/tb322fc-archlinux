@@ -89,11 +89,13 @@ The kernel package `linux-y700` holds only the modules (and `linux-y700-headers`
 
 1. Write the rootfs: `fastboot flash rootfs out-rootfs/rootfs.simg` (or `dd` `rootfs.img` from a recovery shell). It grows to the partition size on first boot.
 2. First boot without touching any boot partition: `fastboot boot out-kshimc/linux-ramboot.img`. It logs `alarm` in (password `alarm`; change it).
-3. One-time disk-boot setup on the tablet:
+3. One-time disk-boot setup on the tablet (the image already has the installer, key, fstab entry and slot-mark
+   timer; this turns `rawdump` into ARMADA_BOOT and installs the first kernel). Skip it if the tablet already
+   has ARMADA_BOOT, e.g. when reflashing the rootfs of a working install:
    ```sh
    sudo -i; cd /root/y700-boot-setup
    ./armada-boot-prep                # dry run: shows every change
-   ./armada-boot-prep --apply        # rawdump → ARMADA_BOOT, fstab, scripts, key, timer
+   ./armada-boot-prep --apply        # rawdump → ARMADA_BOOT (re-installs the same files)
    armada-boot-install /root/y700-boot-setup/Image
    ```
 4. Back in fastboot: `kshimc/test-boot.sh out-kshimc/boot.img <sha256>` RAM-boots the menu. Check that both **Android** and **Linux** entries boot.

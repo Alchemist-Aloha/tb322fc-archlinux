@@ -7,7 +7,8 @@
 # Output: <out>/rootfs.img (raw ext4) and rootfs.simg (sparse, for fastboot).
 # Contents: ALARM aarch64 base (signature checked) without linux-aarch64; the CI repo [tb322fc-archlinux] with
 #   the device packages (kernel modules linux-y700 match the Image built by kernel/build-kernel.sh, so both are
-#   held by IgnorePkg); the ROM firmware and hexagonrpcd data; /root/y700-boot-setup for the first boot.
+#   held by IgnorePkg); the ROM firmware and hexagonrpcd data; the kShimC disk-boot tools (armada-boot-install, slot-mark timer,
+#   ARMADA_BOOT mount, manifest key) and /root/y700-boot-setup for a device without ARMADA_BOOT yet.
 # --desktop tablet-m3 (default): Hyprland + the tablet-m3 shell, KDE Plasma as a second session, SDDM (Wayland,
 #   KWin greeter) logging alarm in automatically. --desktop none: console only.
 # --sensor-state: the tablet's own sensor calibration (firmware/collect-sensor-state.sh), else empty.
@@ -20,7 +21,7 @@ TARBALL_URL=http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
 ALARM_KEY=68B3537F39A313B3E574D06777193F152BDBE6A6   # Arch Linux ARM Build System
 REPO_URL=https://github.com/Alchemist-Aloha/tb322fc-archlinux/releases/download/repository
 keys= kernel= dtb= firmware= extra= state= desktop=tablet-m3 size=12G out=$PWD/out-rootfs
-usage() { sed -n '2,15p' "$0"; exit 1; }
+usage() { sed -n '2,16p' "$0"; exit 1; }
 while (( $# )); do
     case $1 in
         --keys) keys=$(readlink -f "$2"); shift 2 ;;
@@ -83,7 +84,8 @@ install -d -m 700 "$K"
 install -m 755 "$here"/../kshimc/tablet/{armada-boot-install,armada-boot-prep,y700-slot-mark} "$K/"
 install -m 644 "$here"/../kshimc/tablet/{boot-disk-manifest.py,y700-slot-mark-good.service,y700-slot-mark-good.timer} "$K/"
 install -m 644 "$keys/armada-boot.env" "$keys/armada-boot-p256.pub" "$K/"
-install -m 600 "$keys/armada-boot-p256.pem" "$K/"
+install -d -m 700 "$M/etc/y700-boot"   # where armada-boot-install looks for the manifest key
+install -m 600 "$keys/armada-boot-p256.pem" "$M/etc/y700-boot/"
 install -m 644 "$kernel" "$K/Image"
 install -m 644 "$dtb" "$K/elden-kshim.dtb"
 (cd "$K" && cpio -o -H newc --quiet < /dev/null > empty-initrd.cpio)
@@ -131,6 +133,17 @@ fdtput -t s "$d" /reserved-memory/ramoops@c2000000 status disabled
 fdtput -t s "$d" /reserved-memory/splash-region@fc800000 status disabled
 fdtput -r "$d" /memory@a0000000
 fdtput -d "$d" /soc@0/display-subsystem@ae00000 memory-region
+# armada-boot-prep's file part, pre-applied: kernel installer, slot-mark timer (boot counting), ARMADA_BOOT mount.
+# Only turning rawdump into ARMADA_BOOT is left to armada-boot-prep --apply, on a device that has none yet.
+k=/root/y700-boot-setup L=/usr/local/lib/y700-boot
+install -d "$L" /usr/local/sbin /boot/armada
+install -m 755 "$k"/{armada-boot-install,armada-boot-prep,y700-slot-mark} "$L/"
+install -m 644 "$k"/{armada-boot.env,armada-boot-p256.pub,boot-disk-manifest.py,elden-kshim.dtb,empty-initrd.cpio} "$L/"
+ln -sf "$L/armada-boot-install" /usr/local/sbin/armada-boot-install
+install -m 644 "$k"/y700-slot-mark-good.{service,timer} /etc/systemd/system/
+systemctl enable y700-slot-mark-good.timer
+. "$k/armada-boot.env"
+echo "UUID=$BOOT_UUID /boot/armada ext4 ro,noatime,nofail 0 0" >> /etc/fstab
 if [[ $desktop == tablet-m3 ]]; then
     "${P[@]}" -S tablet-m3 sddm qt6-virtualkeyboard plasma-desktop plasma-keyboard konsole dolphin kscreen plasma-nm \
         plasma-pa powerdevil bluedevil xdg-desktop-portal-kde xdg-desktop-portal-hyprland pipewire-pulse noto-fonts
