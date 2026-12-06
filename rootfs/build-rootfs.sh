@@ -109,6 +109,7 @@ SigLevel = Optional TrustAll
 Server = $repo_url
 EOF
 "${P[@]}" -Syu networkmanager openssh sudo dtc python zstd bluez bluez-utils zram-generator \
+    libcamera libcamera-ipa \
     linux-y700 hexagonrpc-y700 iio-sensor-proxy-y700 tb322fc-sensors als-bridge fastrpc-y700 y700-audio \
     y700-upower-charge-limit y700-usb-net y700-power-key qcom-va-driver \
     mesa-y700-gen4 vulkan-freedreno-y700-gen4 vulkan-mesa-implicit-layers-y700-gen4
@@ -152,7 +153,8 @@ systemctl enable y700-slot-mark-good.timer
 echo "UUID=$BOOT_UUID /boot/armada ext4 ro,noatime,nofail 0 0" >> /etc/fstab
 if [[ $desktop == tablet-m3 ]]; then
     "${P[@]}" -S tablet-m3 sddm qt6-virtualkeyboard plasma-desktop plasma-keyboard foot konsole dolphin kscreen plasma-nm \
-        plasma-pa powerdevil bluedevil xdg-desktop-portal-kde xdg-desktop-portal-hyprland pipewire-pulse noto-fonts
+        plasma-pa powerdevil bluedevil xdg-desktop-portal-kde xdg-desktop-portal-hyprland pipewire-pulse noto-fonts \
+        libcamera-tools pipewire-libcamera gst-plugin-libcamera gst-plugin-pipewire snapshot
     # alarm exists before tablet-m3 put its defaults in /etc/skel (hyprland.lua, the shell, its runtime)
     cp -an /etc/skel/. /home/alarm/
     chown -R alarm: /home/alarm
