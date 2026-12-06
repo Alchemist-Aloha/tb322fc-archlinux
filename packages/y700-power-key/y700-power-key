@@ -1,0 +1,26 @@
+#!/bin/bash
+# While a charger is connected, hold logind's handle-power-key inhibitor: the power button then only reaches the
+# session, which blanks the screen (tablet-m3). On battery logind handles it: HandlePowerKey=suspend (s2idle).
+set -u
+on_charger() {
+    local f v
+    for f in /sys/class/power_supply/{ucsi-source-psy-*,qcom-battmgr-usb,qcom-battmgr-wls}/online; do
+        read -r v 2>/dev/null < "$f" && [[ $v == 1 ]] && return 0
+    done
+    return 1
+}
+pid=
+release() { [[ -n $pid ]] && { pkill -P "$pid"; wait "$pid" 2>/dev/null; pid=; }; }
+update() {
+    if on_charger; then
+        [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null && return
+        systemd-inhibit --what=handle-power-key --who=y700-power-key --mode=block \
+            --why="On the charger the power button blanks the screen" sleep infinity &
+        pid=$!
+    else
+        release
+    fi
+}
+trap 'release; exit 0' TERM INT
+update
+while read -r _; do update; done < <(udevadm monitor --udev --subsystem-match=power_supply)

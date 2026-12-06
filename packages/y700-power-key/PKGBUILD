@@ -1,0 +1,18 @@
+# Power button for the Y700 Gen 4: s2idle on battery (logind), screen off on the charger (the session's handler,
+# tablet-m3, while this package's service blocks logind's power-key handling).
+pkgname=y700-power-key
+pkgver=1
+pkgrel=1
+pkgdesc='Y700 Gen4 power button: suspend on battery, leave it to the session on the charger'
+arch=(any)
+url=https://github.com/Alchemist-Aloha/tb322fc-archlinux
+license=(GPL-2.0-or-later)
+depends=(bash systemd procps-ng)
+source=(50-y700-power-key.conf y700-power-key y700-power-key.service)
+sha256sums=(c4bc3f5b7368a0fd567a6839bd7a80c6bdef7785c56549eb4481e65ae0c99821 986243fcddbc4037ed694283a00146309e88b6ffc9122f864b9e593c1df060a0 09e557bc544f8000b55564c8274d4eb10e13721632251b6c1fec718b8ca703e2 )
+
+package() {
+  install -Dm644 50-y700-power-key.conf -t "$pkgdir/usr/lib/systemd/logind.conf.d"
+  install -Dm755 y700-power-key -t "$pkgdir/usr/lib/y700-power-key"
+  install -Dm644 y700-power-key.service -t "$pkgdir/usr/lib/systemd/system"
+}

@@ -108,14 +108,15 @@ Server = $repo_url
 EOF
 "${P[@]}" -Syu networkmanager openssh sudo dtc python zstd bluez bluez-utils \
     linux-y700 hexagonrpc-y700 iio-sensor-proxy-y700 tb322fc-sensors als-bridge fastrpc-y700 y700-audio \
-    y700-upower-charge-limit y700-usb-net qcom-va-driver \
+    y700-upower-charge-limit y700-usb-net y700-power-key qcom-va-driver \
     mesa-y700-gen4 vulkan-freedreno-y700-gen4 vulkan-mesa-implicit-layers-y700-gen4
 [[ -d /usr/lib/modules/$rel ]] || { echo "linux-y700 does not provide $rel"; exit 1; }
 # same commit as the Image (kernel/kernel.env): pkgver ends in .r<first 8 hex of the commit>
 [[ $(pacman -Q linux-y700) == *".r${commit:0:8}-"* ]] || { echo "repo $(pacman -Q linux-y700) is not commit $commit"; exit 1; }
 systemctl disable systemd-networkd.service >/dev/null 2>&1 || true
 systemctl enable NetworkManager.service sshd.service bluetooth.service \
-    hexagonrpcd-sensors.service als-bridge.service tb322fc-gyro-bridge.service tb322fc-hall-lid.service
+    hexagonrpcd-sensors.service als-bridge.service tb322fc-gyro-bridge.service tb322fc-hall-lid.service \
+    y700-power-key.service
 echo y700 > /etc/hostname
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 usermod -aG wheel,video alarm   # not input: that group may write /dev/uinput

@@ -1,0 +1,10 @@
+[Unit]
+Description=Power button blanks the screen on the charger (logind handle-power-key inhibitor)
+After=systemd-logind.service
+
+[Service]
+ExecStart=/usr/lib/y700-power-key/y700-power-key
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

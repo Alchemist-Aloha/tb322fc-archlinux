@@ -42,7 +42,7 @@ A prebuilt Image in a release of the kernel fork was considered and rejected for
 | --- | --- |
 | Base | Arch Linux ARM aarch64 tarball, signature checked against the ALARM build key; `linux-aarch64` removed (the kernel comes from ARMADA_BOOT) |
 | Repos | ALARM core/extra/alarm + `[tb322fc-archlinux]` (`SigLevel = Optional TrustAll`, `Server = https://github.com/Alchemist-Aloha/tb322fc-archlinux/releases/download/repository`) |
-| Device packages | `linux-y700`, `hexagonrpc-y700`, `tablet-m3`, `y700-audio`, `tb322fc-sensors`, `iio-sensor-proxy-y700`, `als-bridge`, `mesa-y700-gen4`, `qcom-va-driver`, `fastrpc-y700`, `y700-upower-charge-limit`, `y700-usb-net` |
+| Device packages | `linux-y700`, `hexagonrpc-y700`, `tablet-m3`, `y700-audio`, `tb322fc-sensors`, `iio-sensor-proxy-y700`, `als-bridge`, `mesa-y700-gen4`, `qcom-va-driver`, `fastrpc-y700`, `y700-upower-charge-limit`, `y700-usb-net`, `y700-power-key` (power button: s2idle on battery, screen off on the charger) |
 | Desktop (default) | **tablet-m3**: Hyprland + the Quickshell tablet shell (from the `tablet-m3` package) |
 | Desktop (second session) | **KDE Plasma**: `plasma-desktop konsole dolphin kscreen plasma-nm plasma-pa powerdevil bluedevil xdg-desktop-portal-kde plasma-keyboard` |
 | Login | SDDM on Wayland (KWin greeter, `qtvirtualkeyboard`, Breeze), autologin of `alarm` into `hyprland.desktop`; Plasma selectable at the greeter after logout |
