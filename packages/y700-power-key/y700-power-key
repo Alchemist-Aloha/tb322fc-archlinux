@@ -2,6 +2,7 @@
 # While a charger is connected, hold logind's handle-power-key inhibitor: the power button then only reaches the
 # session, which blanks the screen (tablet-m3). On battery logind handles it: HandlePowerKey=suspend (s2idle).
 set -u
+shopt -s nullglob
 on_charger() {
     local f v
     for f in /sys/class/power_supply/{ucsi-source-psy-*,qcom-battmgr-usb,qcom-battmgr-wls}/online; do
@@ -10,7 +11,14 @@ on_charger() {
     return 1
 }
 pid=
-release() { [[ -n $pid ]] && { pkill -P "$pid"; wait "$pid" 2>/dev/null; pid=; }; }
+release() {
+    if [[ -n $pid ]]; then
+        kill "$pid" 2>/dev/null
+        pkill -P "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+        pid=
+    fi
+}
 update() {
     if on_charger; then
         [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null && return

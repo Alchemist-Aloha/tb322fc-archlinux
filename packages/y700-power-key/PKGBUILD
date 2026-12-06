@@ -2,14 +2,14 @@
 # tablet-m3, while this package's service blocks logind's power-key handling).
 pkgname=y700-power-key
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc='Y700 Gen4 power button: suspend on battery, leave it to the session on the charger'
 arch=(any)
 url=https://github.com/Alchemist-Aloha/tb322fc-archlinux
 license=(GPL-2.0-or-later)
 depends=(bash systemd procps-ng)
 source=(50-y700-power-key.conf y700-power-key y700-power-key.service)
-sha256sums=(c4bc3f5b7368a0fd567a6839bd7a80c6bdef7785c56549eb4481e65ae0c99821 986243fcddbc4037ed694283a00146309e88b6ffc9122f864b9e593c1df060a0 09e557bc544f8000b55564c8274d4eb10e13721632251b6c1fec718b8ca703e2 )
+sha256sums=(c4bc3f5b7368a0fd567a6839bd7a80c6bdef7785c56549eb4481e65ae0c99821 af31024dac32ede05c2bcb8150b5cec2afb55363ce31cff7898cd77bb317b7e6 09e557bc544f8000b55564c8274d4eb10e13721632251b6c1fec718b8ca703e2 )
 
 package() {
   install -Dm644 50-y700-power-key.conf -t "$pkgdir/usr/lib/systemd/logind.conf.d"
