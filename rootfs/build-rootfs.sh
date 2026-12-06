@@ -120,6 +120,10 @@ systemctl enable NetworkManager.service sshd.service bluetooth.service \
     hexagonrpcd-sensors.service als-bridge.service tb322fc-gyro-bridge.service tb322fc-hall-lid.service \
     y700-power-key.service
 echo y700 > /etc/hostname
+# ALARM's tarball ships LANG=C; generate en_US.UTF-8 so Qt and UTF-8 TUI apps (btop, etc.) work cleanly.
+sed -i 's/^#en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen >/dev/null
+echo 'LANG=en_US.UTF-8' > /etc/locale.conf
 # Compressed swap in RAM (zram is built into the kernel, zstd is its default); set up at boot by zram-generator.
 printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
