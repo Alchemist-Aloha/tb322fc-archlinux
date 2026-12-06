@@ -2,7 +2,7 @@ name: packages
 on:
   push:
     branches: [main]
-    paths: ['packages/**', 'kernel/config', 'ci/**', '.github/workflows/packages.yml']
+    paths: ['packages/**', 'kernel/config', 'kernel/kernel.env', 'ci/**', '.github/workflows/packages.yml']
   workflow_dispatch:
     inputs:
       rebuild:

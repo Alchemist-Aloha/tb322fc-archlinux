@@ -5,6 +5,10 @@
 set -euo pipefail
 REPO=tb322fc-archlinux
 cd /w
+# the linux-y700 modules must come from the commit kernel/build-kernel.sh builds the Image from
+. kernel/kernel.env
+grep -qx "_commit=$KERNEL_COMMIT" packages/linux-y700/PKGBUILD && grep -qx "_kver=$KERNEL_RELEASE" packages/linux-y700/PKGBUILD \
+    || { echo "packages/linux-y700/PKGBUILD does not match kernel/kernel.env"; exit 1; }
 sed -i 's/^CheckSpace/#CheckSpace/; /^\[options\]/a DisableSandbox' /etc/pacman.conf   # no mounts or Landlock in docker
 sed -i 's/^OPTIONS=(\(.*\) debug/OPTIONS=(\1 !debug/' /etc/makepkg.conf
 pacman-key --init >/dev/null; pacman-key --populate archlinuxarm >/dev/null

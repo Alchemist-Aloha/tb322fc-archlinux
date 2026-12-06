@@ -89,9 +89,9 @@ install -m 644 "$dtb" "$K/elden-kshim.dtb"
 (cd "$K" && cpio -o -H newc --quiet < /dev/null > empty-initrd.cpio)
 
 # 4. Configure inside the image (aarch64 via qemu-user).
-systemd-nspawn -q -D "$M" --resolv-conf=replace-host --pipe /bin/bash -s "$desktop" "$REPO_URL" "$KERNEL_RELEASE" <<'EOS'
+systemd-nspawn -q -D "$M" --resolv-conf=replace-host --pipe /bin/bash -s "$desktop" "$REPO_URL" "$KERNEL_RELEASE" "$KERNEL_COMMIT" <<'EOS'
 set -euo pipefail
-desktop=$1 repo_url=$2 rel=$3
+desktop=$1 repo_url=$2 rel=$3 commit=$4
 P=(pacman --noconfirm --needed --disable-sandbox)
 pacman-key --init >/dev/null
 pacman-key --populate archlinuxarm >/dev/null
@@ -111,6 +111,8 @@ EOF
     y700-upower-charge-limit y700-usb-net qcom-va-driver \
     mesa-y700-gen4 vulkan-freedreno-y700-gen4 vulkan-mesa-implicit-layers-y700-gen4
 [[ -d /usr/lib/modules/$rel ]] || { echo "linux-y700 does not provide $rel"; exit 1; }
+# same commit as the Image (kernel/kernel.env): pkgver ends in .r<first 8 hex of the commit>
+[[ $(pacman -Q linux-y700) == *".r${commit:0:8}-"* ]] || { echo "repo $(pacman -Q linux-y700) is not commit $commit"; exit 1; }
 systemctl disable systemd-networkd.service >/dev/null 2>&1 || true
 systemctl enable NetworkManager.service sshd.service bluetooth.service \
     hexagonrpcd-sensors.service als-bridge.service tb322fc-gyro-bridge.service tb322fc-hall-lid.service

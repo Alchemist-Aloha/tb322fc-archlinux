@@ -29,6 +29,13 @@ The kernel Image carries a built-in initramfs with the device firmware (remotepr
 
 A prebuilt Image in a release of the kernel fork was considered and rejected for the same firmware reason. Loading firmware from an external initrd instead (so the Image could be public) was tried and did not boot (RESEARCH-LOG §33).
 
+### Moving to a newer kernel
+
+1. Set the new commit (and release, if it changed) in `kernel/kernel.env` **and** `_commit`/`_kver`/`pkgver` in `packages/linux-y700/PKGBUILD`; update `kernel/config` if the config changed. CI refuses to build when the two disagree.
+2. Push: CI builds and publishes the new `linux-y700` / `linux-y700-headers`.
+3. `kernel/build-kernel.sh --firmware out-firmware` builds the matching Image.
+4. New image: `rootfs/build-rootfs.sh` checks that the repo's `linux-y700` is that commit. Running system: `sudo pacman -S linux-y700` (held by `IgnorePkg`), then `sudo armada-boot-install Image`, reboot.
+
 ## Rootfs
 
 | | |
