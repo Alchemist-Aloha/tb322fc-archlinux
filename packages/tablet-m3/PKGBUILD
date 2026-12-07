@@ -2,8 +2,8 @@
 # The shell lives in /usr/share/tablet-m3; new users get ~/.config/quickshell/tablet-m3 and the native helpers
 # (~/.local/share/tablet-m3/runtime) as links, plus a default ~/.config/hypr/hyprland.lua that loads it.
 pkgname=tablet-m3
-_commit=ffbfcf733cc0f3aaa498205074a670959bf80a18
-pkgver=r19.ffbfcf7
+_commit=15183b17861f66e45e016dcffa19c5392d071986
+pkgver=r20.15183b1
 pkgrel=1
 epoch=1   # the earlier r.<hash> versions do not sort by commit
 pkgdesc="Touch-first Material 3 tablet shell for Hyprland and Quickshell"
@@ -14,6 +14,7 @@ depends=(hyprland quickshell bash jq networkmanager bluez-utils pipewire wireplu
          wayland fcitx5)
 makedepends=(git hyprland hyprland-protocols)
 optdepends=('iio-sensor-proxy-y700: automatic screen rotation'
+            'greetd: touch-first Material 3 Wayland login greeter'
             'foot: touch-friendly Wayland terminal with TUI touch scrolling'
             'konsole: touch-friendly terminal')
 source=("tablet-m3::git+$url.git#commit=$_commit" hyprland-tablet-m3.lua)
@@ -36,6 +37,8 @@ package() {
   install -Dm755 tablet-m3/hypr/tablet-m3-{haptics,check-unlocked} -t "$pkgdir/$r/bin/"
   install -Dm755 tablet-m3/hypr/libtabletm3focus.so -t "$pkgdir/$r/lib/fcitx5/"
   install -Dm644 tablet-m3/hypr/tabletm3focus.conf -t "$pkgdir/$r/share/fcitx5/addon/"
+  install -d "$pkgdir/usr/bin"
+  ln -s /usr/share/tablet-m3/bin/tablet-m3-greeter "$pkgdir/usr/bin/tablet-m3-greeter"
   install -d "$pkgdir/etc/skel/.config/quickshell" "$pkgdir/etc/skel/.config/hypr" "$pkgdir/etc/skel/.local/share/tablet-m3"
   ln -s /usr/share/tablet-m3 "$pkgdir/etc/skel/.config/quickshell/tablet-m3"
   ln -s /usr/lib/tablet-m3/runtime "$pkgdir/etc/skel/.local/share/tablet-m3/runtime"

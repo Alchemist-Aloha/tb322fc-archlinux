@@ -152,30 +152,26 @@ systemctl enable y700-slot-mark-good.timer
 . "$k/armada-boot.env"
 echo "UUID=$BOOT_UUID /boot/armada ext4 ro,noatime,nofail 0 0" >> /etc/fstab
 if [[ $desktop == tablet-m3 ]]; then
-    "${P[@]}" -S tablet-m3 sddm qt6-virtualkeyboard plasma-desktop plasma-keyboard foot konsole dolphin kscreen plasma-nm \
+    "${P[@]}" -S tablet-m3 greetd plasma-desktop plasma-keyboard foot konsole dolphin kscreen plasma-nm \
         plasma-pa powerdevil bluedevil xdg-desktop-portal-kde xdg-desktop-portal-hyprland pipewire-pulse noto-fonts \
         libcamera-tools pipewire-libcamera gst-plugin-libcamera gst-plugin-pipewire snapshot
     # alarm exists before tablet-m3 put its defaults in /etc/skel (hyprland.lua, the shell, its runtime)
     cp -an /etc/skel/. /home/alarm/
     chown -R alarm: /home/alarm
-    mkdir -p /etc/sddm.conf.d
-    cat > /etc/sddm.conf.d/10-tb322fc.conf <<'EOF'
-[General]
-DisplayServer=wayland
-GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+    mkdir -p /etc/greetd
+    cat > /etc/greetd/config.toml <<'EOF'
+[terminal]
+vt = 1
 
-[Wayland]
-CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1 --inputmethod qtvirtualkeyboard
+[default_session]
+command = "/usr/share/tablet-m3/bin/tablet-m3-greeter"
+user = "greeter"
 
-[Theme]
-Current=breeze
-
-[Autologin]
-User=alarm
-Session=hyprland.desktop
-Relogin=false
+[initial_session]
+command = "/usr/bin/start-hyprland"
+user = "alarm"
 EOF
-    systemctl enable sddm.service
+    systemctl enable greetd.service
     systemctl set-default graphical.target
 fi
 pacman -Scc --noconfirm >/dev/null
