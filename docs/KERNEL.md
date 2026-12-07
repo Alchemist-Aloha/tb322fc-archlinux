@@ -8,11 +8,11 @@ State as of 2026-12-03 (history: [RESEARCH-LOG.md](RESEARCH-LOG.md) §5, §13–
 | | |
 | --- | --- |
 | Tree | `~/y700/kernel/elden-7.4/linux` (git worktree of the bare store `kernel/linux.git`) |
-| Branch | **`y700-gen4-12g-linux-latest`** (formerly `y700-gen4-12g-7.4-rc5`), base v7.4-rc5 |
+| Branch | **`y700-gen4-12g-linux-latest`** (formerly `y700-gen4-12g-7.4-rc5`), base v7.4-rc6 |
 | GitHub | `origin` = `Alchemist-Aloha/tb322fc-linux-kernel` (this branch is the default branch). Other remotes: `torvalds` (mainline: the branch is based on its tags), `next` (linux-next), `stable`, `h0cheung` (source of the original device patches, push disabled). `gh` defaults to `origin` |
-| Lineage | h0cheung `v7.2.8-elden` → `y700-gen4-12g-7.3.5` → rebased onto v7.4-rc5; linux-next picks (tag `pre-next-picks`), 3 picks on 2026-12-02 (tag `pre-1202-picks`), VRR series |
+| Lineage | h0cheung `v7.2.8-elden` → `y700-gen4-12g-7.3.5` → v7.4-rc5 with linux-next picks (`pre-next-picks`, `pre-1202-picks`) and VRR → v7.4-rc6 |
 | Board DTS | `arch/arm64/boot/dts/qcom/sm8750-lenovo-elden.dts` (12 GB memory map, panel, CDSP bank 1 only, sensors, thermals) |
-| Release | `7.4.0-rc5-elden` (`CONFIG_LOCALVERSION="-elden"`, built with `LOCALVERSION=` so no `+`) |
+| Release | `7.4.0-rc6-elden` (`CONFIG_LOCALVERSION="-elden"`, built with `LOCALVERSION=` so no `+`) |
 
 Notable local work on the branch: VRR on the DSI panel (DPU INTF AVR, whole-frame steps, 120 Hz group only), NT36536 panel VRR range, camera sensors gc08a8/s5kjns (flips, frame intervals), camss fixes, PMK8550 ADC thermals, watchdog fixes, q6apm/audio fixes, A830 GPU, Iris VA-API patches, DP MST.
 
@@ -51,10 +51,10 @@ Then put the tablet in fastboot and `fastboot boot $O/boot.img` (see `out-*/test
 
 ## Install
 
-1. Modules (if any changed): `make … INSTALL_MOD_PATH=<stage> INSTALL_MOD_STRIP=1 modules_install`, copy to the tablet's `/usr/lib/modules/7.4.0-rc5-elden` (or a single `.ko`, stripped with `llvm-strip --strip-debug`). Same release name → the fallback kernel on slot a uses the same modules.
+1. Modules: stage with `make … INSTALL_MOD_PATH=<stage> INSTALL_MOD_STRIP=1 modules_install` and install to `/usr/lib/modules/7.4.0-rc6-elden` before switching the Image. Keep the rc5 modules if the rc5 Image is still used for recovery.
 2. Kernel: `scp out-<tag>/Image y700:build/Image-<tag>`, then on the tablet `sudo armada-boot-install ~/build/Image-<tag>` (see [BOOT.md](BOOT.md)). No flashing.
 3. Reboot; after 90 s `y700-slot-mark show` should report `boot_b … successful=y`.
-4. Package (optional, for pacman-managed modules/headers): `y700-pkgs/linux-y700` (`collect.sh` on the PC, bump `pkgver`/`pkgrel`, `makepkg -Cf` on the tablet, `setup-repo.sh publish`). Installed: `linux-y700 7.4rc5-1`.
+4. For pacman-managed modules and headers, use `packages/linux-y700` instead of copying modules by hand (see [IMAGE.md](IMAGE.md)).
 
 ## Upstream tracking
 

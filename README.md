@@ -6,7 +6,7 @@ This repo holds the boot-side install scripts, the kShimC patches and the resear
 
 | Repo | What |
 | --- | --- |
-| [tb322fc-linux-kernel](https://github.com/Alchemist-Aloha/tb322fc-linux-kernel) | Kernel (branch `y700-gen4-12g-linux-latest`, 7.4-rc5 base, board DTS, VRR, cameras, audio …) |
+| [tb322fc-linux-kernel](https://github.com/Alchemist-Aloha/tb322fc-linux-kernel) | Kernel (branch `y700-gen4-12g-linux-latest`, 7.4-rc6 base, board DTS, VRR, cameras, audio …) |
 | [tablet-m3](https://github.com/Alchemist-Aloha/tablet-m3) | Quickshell tablet shell used on Hyprland |
 | [ArmadaOS-Freedom](https://github.com/ArmadaOS-Freedom/armadaos-freedom) | Upstream of kShimC integration; `kshimc/patches/` apply on top of it |
 
