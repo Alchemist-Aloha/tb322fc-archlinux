@@ -31,10 +31,10 @@ A prebuilt Image in a release of the kernel fork was considered and rejected for
 
 ### Moving to a newer kernel
 
-1. Set the new commit (and release, if it changed) in `kernel/kernel.env` **and** `_commit`/`_kver`/`pkgver` in `packages/linux-y700/PKGBUILD`; update `kernel/config` if the config changed. CI refuses to build when the two disagree.
-2. Push: CI builds and publishes the new `linux-y700` / `linux-y700-headers`.
-3. `kernel/build-kernel.sh --firmware out-firmware` builds the matching Image.
-4. New image: `rootfs/build-rootfs.sh` checks that the repo's `linux-y700` is that commit. Running system: `sudo pacman -S linux-y700` (held by `IgnorePkg`), then `sudo armada-boot-install Image`, reboot.
+1. Publish the kernel commit to the public kernel fork before pushing new pins. CI downloads its archive by SHA; a local-only commit makes the download return 404. Keep `kernel/kernel.env`, `packages/linux-y700/PKGBUILD`, and the shared `kernel/config` in sync.
+2. Build the raw Image locally with `kernel/build-kernel.sh --firmware out-firmware` and [RAM-test it](KERNEL.md#test-without-installing-ram-boot). CI publishes the matching `linux-y700` / `linux-y700-headers` on the [`repository` release](https://github.com/Alchemist-Aloha/tb322fc-archlinux/releases/tag/repository).
+3. On the tablet, check the published `linux-y700` version ends in `.r<first eight hex digits of the Image commit>` before the package release suffix. Keep a copy of the old `/usr/lib/modules/<release>` if you need the previous Image as a fallback. Run `sudo pacman -Syu linux-y700` to explicitly upgrade the held package; include `linux-y700-headers` if installed or needed.
+4. Install the **raw `Image`**, not the Android `boot.img`, with `sudo armada-boot-install Image`, then reboot and check `uname -r`. A package upgrade alone does not change the kernel on `ARMADA_BOOT`. For a new rootfs, `rootfs/build-rootfs.sh` checks the package pin before building.
 
 ## Rootfs
 

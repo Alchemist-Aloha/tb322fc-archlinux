@@ -1,10 +1,10 @@
 # Lenovo Legion Y700 Gen4 (TB322FC) — Linux setup notes
 
-Last updated: 2026-12-03
+Last updated: 2026-12-07
 
-This is the dated research log (§1–§32; the Android install sections 11, 12 and 33–35 are left out). Current-state reference: [BOOT.md](BOOT.md), [KERNEL.md](KERNEL.md), [COMPONENTS.md](COMPONENTS.md). Paths like `~/y700/…` refer to the author's PC work tree; `~/build/…` is on the tablet.
+Dated research log; some Android installation entries are omitted. Current guides: [BOOT.md](BOOT.md), [KERNEL.md](KERNEL.md), [COMPONENTS.md](COMPONENTS.md).
 
-## 1. Current state
+## 1. Device snapshot (2026-12-03)
 
 | Item | Value |
 | --- | --- |
@@ -493,3 +493,10 @@ The menu has no entry for `/armada/recovery`. Either reinstall the previous Imag
 - **Kernel** (`kernel/build-kernel.sh`): pinned commit + `kernel/config`, initramfs from a `gen_init_cpio` list (ALARM static busybox 1.36.1 and wireless-regdb, package signatures checked; `kernel/initramfs-init`; ROM firmware). 2.5 min; DTB identical to the installed one. RAM-boot test passed: CDSP/ADSP up, fastrpc nodes, Wi-Fi, BT, speakers, touch idle 0, 0 failed units.
 - **Rejected: external initrd** (to make the Image publishable): a patch keeping the bootloader initrd alongside the built-in DTB hung at the logo (FDT fixmap remapped to another physical address), and a second version using the kernel image mapping for the DTB died early with no journal or pstore. ABL's `fastboot boot` path also hands over the vendor_boot ramdisk, which has no `/init`. Abandoned: the Image stays local.
 - **CI** (`.github/workflows/packages.yml`, `ci/`): `ubuntu-24.04-arm`, ALARM tarball imported as a docker image after its signature check; root installs the dependencies from `.SRCINFO` and `makepkg` runs as an unprivileged user via `runuser` (no sudo inside the container); unsigned repo `[tb322fc-archlinux]` on the release `repository` (database copied as real files, release assets cannot be symlinks). The kernel package builds modules and headers only. Image design: [IMAGE.md](IMAGE.md).
+
+## 36. Linux 7.4-rc6 RAM boot and Tablet M3 startup (2026-12-07)
+
+- Rebased the Y700 kernel onto v7.4-rc6 at `d2e411b2b9a1`; four local Qualcomm fixes had landed upstream. The kernel fork's default branch merged it at `549e86658aec` without a force-push; its tree matches the tested pin. The initial CI package run got a 404 until the commit was published on `y700-gen4-12g-7.4-rc6`.
+- Fastboot RAM test: `7.4.0-rc6-elden`, 120 Hz desktop, USB and Wi‑Fi SSH, Bluetooth controller, ADSP/CDSP running, no DSP crash or timeout, no failed units, and no idle touch IRQs over the sample. Camera nodes enumerated; capture, sleep and dock were not exercised. No audio sinks without matching rc6 modules. The installed `ARMADA_BOOT` Image still reported rc5.
+- A black desktop on rc5 was not a kernel boot failure. The Tablet M3 launcher rolled Quickshell back because `/usr/bin/qs` gave the D-Bus notification owner the process name `qs`. Launching `/usr/bin/quickshell` restored the desktop. The fix is in `tablet-m3` commit `ffbfcf7`, packaged as `1:r19.ffbfcf7-1`.
+- The rc6 test held at 93% with USB online, thresholds 70/80 and battery current 0 A. This verifies a charging hold, not a drop to 80% or enforcement across suspend and charger reconnect.

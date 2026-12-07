@@ -104,7 +104,7 @@ kShimC and ARMADA_BOOT stay as they are; only the `rootfs` partition is replaced
 - `passwd` (the default is `alarm`); Wi-Fi: `nmcli device wifi connect <SSID> --ask`.
 - SSH over USB-C (package `y700-usb-net`): the tablet is `10.55.0.1/24`; give the PC's USB network interface `10.55.0.2/24`, then `ssh alarm@10.55.0.1`.
 - Packages: `sudo pacman -Syu`. `linux-y700` is held by `IgnorePkg`, because its modules must match the Image on ARMADA_BOOT.
-- New kernel: bump `kernel/kernel.env` and `packages/linux-y700`, push (CI builds the modules), build the Image, then on the tablet `sudo pacman -S linux-y700` and `sudo armada-boot-install Image`, reboot (steps in `docs/IMAGE.md`). The previous kernel stays as `recovery`; after 7 failed boots ABL switches to the other slot. Keep Android OTA off: it overwrites the inactive slot.
+- New kernel: publish the pinned kernel commit before pushing the package update, then wait for CI to publish the matching modules. RAM-test the local Image with `fastboot boot`; install the modules and run `sudo armada-boot-install` on the raw Image before rebooting. See [kernel updates](docs/IMAGE.md#moving-to-a-newer-kernel) and [boot recovery](docs/BOOT.md#boot-counting-and-fallback).
 
 ### Packages
 

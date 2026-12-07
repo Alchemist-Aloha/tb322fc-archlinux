@@ -34,7 +34,8 @@ Nothing proprietary is packaged here. Device firmware, ADSP/CDSP files, and sens
 ## Building and updating
 
 - **CI builds**: Pushing changes under `packages/` (or `kernel/kernel.env`, `kernel/config`, `ci/`) triggers `.github/workflows/packages.yml`. `ci/build-packages.sh` skips any recipe whose output package filenames are already present in the `repository` release, so bump `pkgver` or `pkgrel` when changing a recipe (or trigger the workflow manually with `rebuild=true`).
-- **Kernel updates**: Keep `_commit`, `_kver`, `pkgver`, and `config` in `packages/linux-y700/` in sync with [`kernel/kernel.env`](../kernel/kernel.env) and [`kernel/config`](../kernel/config). CI aborts if they disagree. On a running tablet, upgrade `linux-y700` explicitly (`sudo pacman -S linux-y700`) together with `sudo armada-boot-install Image` and reboot.
+- **Kernel updates**: Publish the kernel SHA before pushing new pins in [`kernel/kernel.env`](../kernel/kernel.env) and `packages/linux-y700/PKGBUILD`. Wait for CI to publish the matching modules, then follow the [kernel upgrade sequence](../docs/IMAGE.md#moving-to-a-newer-kernel). `pacman` does not install the raw Image.
+- **Tablet M3 updates**: Bump the upstream `_commit` and `pkgver` in `packages/tablet-m3/PKGBUILD`; the package updates `/usr/share/tablet-m3`, not a separate copy under `~/.config/quickshell/tablet-m3`. See [black-screen troubleshooting](../docs/COMPONENTS.md#black-desktop-with-the-panel-on).
 - **Local test build** (on an arm64 host or with `qemu-user-static` binfmt):
   ```sh
   ci/alarm-image.sh /tmp/alarm.tar.gz

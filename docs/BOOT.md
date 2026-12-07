@@ -1,19 +1,19 @@
 # Y700 Gen 4 boot design
 
 How the tablet boots Android and Linux, how kernels are installed, and how it recovers.
-State as of 2026-12-03 (history: [RESEARCH-LOG.md](RESEARCH-LOG.md) §2–§4, §29, §32).
+State as of 2026-12-07. See [KERNEL.md](KERNEL.md#test-without-installing-ram-boot) for the rc6 RAM test.
 
 ## Boot chain
 
 ```
 power on → stock ABL (locked image format: Android boot v4 + AVB) → active slot
-  slot a (active since 2026-12-05, §35): boot_a = kShimC disk-boot menu [out-r2/boot.img, 737fa963…], init_boot_a = KernelSU
+  slot a (active in the last fastboot check): boot_a = kShimC disk-boot menu [out-r2/boot.img, 737fa963…], init_boot_a = KernelSU
      ├─ "Android" → crDroid 6.6 kernel embedded in the menu → crDroid 13 (Android 17) on slot a partitions
      └─ "Linux"   → same ARMADA_BOOT path as below
   slot b (fallback): boot_b = kShimC disk-boot menu          [~/y700/kshim/build-disk/out-r2/boot.img, 737fa963…]
      ├─ "Android" → crDroid 16 on slot b partitions (data is already upgraded to Android 17: likely broken)
      └─ "Linux"   (default after 8 s) → kShimC reads ARMADA_BOOT (/dev/sda14):
-                    signed manifest → kernel.img + initramfs.img + board.dtb → 7.4.0-rc5-elden
+                    signed manifest → kernel.img + initramfs.img + board.dtb → installed Image (last verified: 7.4.0-rc5-elden)
                     → built-in initramfs /init → root=PARTLABEL=rootfs (/dev/sda17) → Arch, Hyprland
   The self-contained Linux image (vrr-74r3, 28a07ada…) is no longer on any slot; RAM-boot it with
   `fastboot boot ~/y700/kshim/crdroid/vrr-74r3/signed/boot.img` if ARMADA_BOOT breaks.
@@ -65,19 +65,19 @@ Qualcomm A/B state lives in the GPT attribute bits of `boot_a` (`/dev/sde12`) an
 
 | Failure | What happens | Recovery |
 | --- | --- | --- |
-| New kernel panics or hangs (never reaches 90 s up) | ABL retries 7 times, then boots slot a (kernel #12) | Fix/reinstall the kernel from slot a's Linux, then `fastboot set_active b` (or roll back the directories) |
-| kShimC cannot load the disk set (missing file, bad signature/hash, UUID mismatch) | kShimC falls back to menu entry 0: **Android** (which marks slot b good) | Reboot to fastboot; `fastboot boot ~/y700/kshim/crdroid/vrr-74r3/signed/boot.img` or `fastboot set_active a`; reinstall a kernel |
-| Bad disk-boot image on boot_b | ABL fails slot b → slot a | Reflash `boot_b` from `build-disk/out-r2/boot.img` |
+| New kernel panics or hangs (never reaches 90 s up) | ABL can switch slots after seven failed boots, but both Linux entries read the same `ARMADA_BOOT` set | RAM-boot the known-good self-contained image, then reinstall the previous Image and matching modules |
+| kShimC cannot load the disk set (missing file, bad signature/hash, UUID mismatch) | kShimC falls back to menu entry 0: **Android** | RAM-boot `~/y700/kshim/crdroid/vrr-74r3/signed/boot.img` and restore the disk-boot set |
+| A slot's kShimC image is invalid | ABL can fall back to the other slot's menu | Boot the intact slot or RAM-boot a known-good image before repairing the affected boot partition |
 | Everything broken | | Fastboot (Power + Vol-), EDL as last resort; Android partitions are in `android-backup/` |
 
 ## Fastboot procedures (PC)
 
 - Get to fastboot from Linux: `ssh y700 sudo -n systemctl reboot --reboot-argument=bootloader` (allowed by `/etc/sudoers.d/90-avr-test`), or Power + Vol- from off.
-- **Test without flashing**: `fastboot boot <boot.img>` (RAM boot). Only images with a kernel: the TWRP recovery image has none and fails (`Bad Buffer Size`), and that failed attempt left the current slot marked **unbootable** (device stays in fastboot) until `fastboot set_active <slot>` (§34). Helpers: `~/y700/kshim/build-disk/test-boot.sh <img> <sha256>`, `kernel/elden-7.4/out-*/test-boot.sh`.
+- **Test without flashing**: `kshimc/test-boot.sh <boot.img> <sha256>` RAM-boots a kernel image. Don't use a kernel-less TWRP recovery image: `fastboot boot` can fail with `Bad Buffer Size` and leave the active slot marked unbootable.
 - **Flash**: scripts check sha256, `current-slot == b`, `unlocked == yes` and product (`elden_prc_wifi`) before writing: `build-disk/flash-disk-r2.sh` (boot_a + boot_b), `kshim/crdroid/flash-*.sh` (boot_b only).
 - `fastboot set_active b|a` resets that slot's retry count.
 - Android OTAs write the inactive slot and switch slots: keep automatic updates off.
-- **Since §35 slot a is active**: the flash scripts' `current-slot == b` check and the slot-mark/boot-counting notes above (written for slot b) are not yet re-checked for slot a.
+- Flash scripts with a `current-slot == b` guard were written before slot a became active. Don't bypass that guard to install a Linux kernel; use `armada-boot-install`.
 
 ## Rebuilding kShimC
 

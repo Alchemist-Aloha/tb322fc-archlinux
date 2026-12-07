@@ -1,14 +1,14 @@
 # Y700 Gen 4 kernel
 
 Building, testing and installing the Linux kernel for the TB322FC (SM8750, "elden").
-State as of 2026-12-03 (history: [RESEARCH-LOG.md](RESEARCH-LOG.md) §5, §13–§14, §28, §30–§31).
+State as of 2026-12-07. See the [research log](RESEARCH-LOG.md#36-linux-74-rc6-ram-boot-and-tablet-m3-startup-2026-12-07) for the rc6 test.
 
 ## Source
 
 | | |
 | --- | --- |
-| Tree | `~/y700/kernel/elden-7.4/linux` (git worktree of the bare store `kernel/linux.git`) |
-| Branch | **`y700-gen4-12g-linux-latest`** (formerly `y700-gen4-12g-7.4-rc5`), base v7.4-rc6 |
+| Tree | Kernel fork checkout; set `--src` to the exact commit in [`kernel/kernel.env`](../kernel/kernel.env) when building the Image locally |
+| Branch | **`y700-gen4-12g-linux-latest`**, onto v7.4-rc6 via merge [`549e86658aec`](https://github.com/Alchemist-Aloha/tb322fc-linux-kernel/commit/549e86658aec); the Image and package still pin the tested `d2e411b2b9a1`, also published on `y700-gen4-12g-7.4-rc6` |
 | GitHub | `origin` = `Alchemist-Aloha/tb322fc-linux-kernel` (this branch is the default branch). Other remotes: `torvalds` (mainline: the branch is based on its tags), `next` (linux-next), `stable`, `h0cheung` (source of the original device patches, push disabled). `gh` defaults to `origin` |
 | Lineage | h0cheung `v7.2.8-elden` → `y700-gen4-12g-7.3.5` → v7.4-rc5 with linux-next picks (`pre-next-picks`, `pre-1202-picks`) and VRR → v7.4-rc6 |
 | Board DTS | `arch/arm64/boot/dts/qcom/sm8750-lenovo-elden.dts` (12 GB memory map, panel, CDSP bank 1 only, sensors, thermals) |
@@ -19,6 +19,8 @@ Notable local work on the branch: VRR on the DSI panel (DPU INTF AVR, whole-fram
 ## Build (PC, host toolchain)
 
 Host clang 23 (`LLVM=1`), LTO off, out-of-tree in `elden-7.4/build` (its `.config` is the kernel config). Use an **absolute** `O=` path (a relative one is resolved inside `linux/`).
+
+Use [`kernel/build-kernel.sh`](../kernel/build-kernel.sh) with the ROM firmware output for the pinned Image. The manual build below uses an existing local build configuration and initramfs.
 
 ```sh
 cd ~/y700/kernel/elden-7.4
@@ -45,16 +47,17 @@ python3 ~/y700/kshim/crdroid/plain-74r1/avbtool.py add_hash_footer --image $O/bo
   --partition_name boot --rollback_index 1738713600 --algorithm SHA256_RSA4096 --key ~/y700/kshim/keys/testkey_rsa4096.pem
 ```
 
-Then put the tablet in fastboot and `fastboot boot $O/boot.img` (see `out-*/test-boot.sh`). Nothing is written; a reboot returns to the installed kernel.
+Then put the tablet in fastboot and run `kshimc/test-boot.sh <boot.img> <sha256>` (or `fastboot boot <boot.img>`). This does not install the kernel; a normal reboot returns to the kernel on `ARMADA_BOOT`. Stage matching modules first if the test needs audio or another modular driver.
 
 **Test checklist** (compare against a baseline from the current kernel): `systemctl --failed` (0), kernel warning types (`journalctl -k -p warning`, ~21–22 known types), `/sys/class/remoteproc/*/state` (adsp, cdsp running; no `fatal`/crash in the log), Hyprland up, GPU devfreq, audio sinks (speaker default), Wi-Fi, BT, touch (idle IRQ count of `spi0.0` in `/proc/interrupts` must stay 0 without a finger), VRR idle 24 Hz (`~/build/vblank-intervals.py`), cameras (`/dev/video*`). Not covered by RAM boot: suspend, dock.
 
+**rc6 result:** the tablet RAM-booted `7.4.0-rc6-elden` with no failed units. USB and Wi‑Fi SSH worked, Tablet M3 rendered at 120 Hz, Bluetooth enumerated, ADSP/CDSP were running, and the idle touch IRQ count did not increase. Camera nodes appeared, but capture was not tested. There were no audio sinks without matching rc6 modules.
+
 ## Install
 
-1. Modules: stage with `make … INSTALL_MOD_PATH=<stage> INSTALL_MOD_STRIP=1 modules_install` and install to `/usr/lib/modules/7.4.0-rc6-elden` before switching the Image. Keep the rc5 modules if the rc5 Image is still used for recovery.
-2. Kernel: `scp out-<tag>/Image y700:build/Image-<tag>`, then on the tablet `sudo armada-boot-install ~/build/Image-<tag>` (see [BOOT.md](BOOT.md)). No flashing.
-3. Reboot; after 90 s `y700-slot-mark show` should report `boot_b … successful=y`.
-4. For pacman-managed modules and headers, use `packages/linux-y700` instead of copying modules by hand (see [IMAGE.md](IMAGE.md)).
+Follow the [kernel upgrade sequence](IMAGE.md#moving-to-a-newer-kernel) for CI-built modules. For a manual build, stage modules with `make … INSTALL_MOD_PATH=<stage> INSTALL_MOD_STRIP=1 modules_install` and install them under `/usr/lib/modules/<release>` before switching the Image. Keep the previous release's modules for rollback.
+
+`sudo armada-boot-install <Image>` updates the disk-boot set without flashing either Android boot partition. After reboot, check `uname -r`, then check the **active** slot with `sudo /usr/local/lib/y700-boot/y700-slot-mark show` after the 90-second timer.
 
 ## Upstream tracking
 
